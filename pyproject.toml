@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nusastack"
+version = "1.0.0"
+description = "Zero-PyTorch Indonesian Sovereign AI SDK, HTTP REST API, and MCP Server (TamengNusa, NusaRAG, NusaVerif, NusaDoc)"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [
+    { name = "Ridlo Abelian", email = "4745505+ridloabelian@users.noreply.github.com" },
+]
+keywords = ["indonesian-nlp", "onnx", "rag", "guardrails", "hallucination-detection", "mcp"]
+dependencies = [
+    "numpy>=1.24",
+    "onnxruntime>=1.18",
+    "huggingface-hub>=0.24",
+]
+
+[project.optional-dependencies]
+doc = [
+    "pillow>=10.0",
+    "transformers>=4.57",
+    "peft>=0.14",
+    "torch>=2.4",
+]
+
+[project.scripts]
+nusastack = "nusastack.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

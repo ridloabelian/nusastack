@@ -1,5 +1,6 @@
 # NusaStack v2.0 — Indonesian Sovereign AI Orchestration SDK, OpenAI/MCP Server & Unified WASM
 
+[![CI](https://github.com/ridloabelian/nusastack/actions/workflows/publish-pypi.yml/badge.svg)](https://github.com/ridloabelian/nusastack/actions/workflows/publish-pypi.yml)
 [![NusaStack Playground](https://img.shields.io/badge/HF%20Space-nusastack--playground-blue)](https://huggingface.co/spaces/ridloabelian/nusastack-playground)
 [![NusaDoc v2](https://img.shields.io/badge/Stage%200a-NusaDoc%20v2%20Qwen3--VL-indigo)](https://huggingface.co/ridloabelian/nusadoc-v2-qwen3-vl-4b-lora)
 [![NusaVoice](https://img.shields.io/badge/Stage%200b-NusaVoice%20Whisper%20ONNX-purple)](https://huggingface.co/ridloabelian/nusavoice-whisper-small-onnx)
@@ -42,6 +43,10 @@
 ## Instalasi & Pemakaian Python SDK
 
 ```bash
+# Instalasi langsung prebuilt wheel dari GitHub Release v2.0.0:
+pip install https://github.com/ridloabelian/nusastack/releases/download/v2.0.0/nusastack-2.0.0-py3-none-any.whl
+
+# Atau instalasi editable dari repositori lokal:
 pip install -e .
 # Opsional bila ingin inference lokal HF PeftModel:
 pip install -e ".[doc]"

@@ -11,10 +11,24 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+SUPPORTED_DOC_GENRES: tuple[str, ...] = (
+    "faktur_pajak_ppn",
+    "invoice_b2b_kwitansi",
+    "struk_pos_umkm",
+    "slip_gaji_pph21",
+    "nota_retribusi_pemda",
+    "surat_resmi_sk_disposisi",
+    "ktp_identitas",
+    "npwp_perpajakan",
+    "rekening_koran_mutasi",
+)
+
 DEFAULT_DOC_PROMPT = (
     "Ekstrak seluruh data terstruktur dari dokumen Indonesia ini ke JSON yang valid. "
-    "Sertakan doc_type, issuer, doc_number, date, line_items (bila ada), totals/amounts, "
-    "dan summary_markdown."
+    "Sertakan doc_type (dari 9 genre dokumen Indonesia: faktur_pajak_ppn, invoice_b2b_kwitansi, "
+    "struk_pos_umkm, slip_gaji_pph21, nota_retribusi_pemda, surat_resmi_sk_disposisi, "
+    "ktp_identitas, npwp_perpajakan, atau rekening_koran_mutasi), issuer, doc_number, date, "
+    "line_items (bila ada), totals/amounts, dan summary_markdown."
 )
 
 
@@ -24,10 +38,11 @@ class DocConfig:
 
     model_dir: str | Path | None = None
     base_model: str = "Qwen/Qwen3-VL-4B-Instruct"
-    adapter_repo: str = "ridloabelian/nusadoc-qwen3-vl-4b-lora"
+    adapter_repo: str = "ridloabelian/nusadoc-v2-qwen3-vl-4b-lora"
     endpoint_url: str | None = None
     max_new_tokens: int = 1024
     device: str = "auto"
+    supported_genres: tuple[str, ...] = SUPPORTED_DOC_GENRES
 
 
 def _parse_json_payload(raw_text: str) -> dict[str, Any] | None:

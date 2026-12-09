@@ -25,7 +25,7 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 .container {
-  max-width: 1240px;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 24px 18px 56px;
 }
@@ -134,14 +134,24 @@ a:hover { text-decoration: underline; }
   gap: 16px;
   margin-bottom: 16px;
 }
+.stack-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 14px;
 }
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
 
 @media (max-width: 960px) {
-  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
 }
 
 .card {
@@ -170,7 +180,7 @@ label {
   letter-spacing: 0.04em;
 }
 
-input[type="text"], textarea, select {
+input[type="text"], input[type="file"], textarea, select {
   width: 100%;
   background: #091323;
   color: var(--text);
@@ -212,6 +222,11 @@ textarea { resize: vertical; }
   cursor: pointer;
 }
 .btn-secondary:hover { border-color: var(--accent); }
+.btn-secondary.recording {
+  border-color: var(--danger);
+  background: rgba(248, 113, 113, 0.2);
+  color: #fecaca;
+}
 
 .stage-pill {
   font-size: 11.5px;
@@ -251,7 +266,7 @@ pre.json-box {
   font-family: var(--mono);
   font-size: 12px;
   overflow: auto;
-  max-height: 250px;
+  max-height: 220px;
   white-space: pre-wrap;
   word-break: break-word;
 }

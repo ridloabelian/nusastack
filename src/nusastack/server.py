@@ -1,9 +1,14 @@
-"""Zero-dependency stdlib HTTP REST + MCP JSON-RPC 2.0 server for NusaStack."""
+"""Zero-dependency stdlib OpenAI-compatible HTTP REST + MCP JSON-RPC 2.0 server for NusaStack v2.0."""
 
 from __future__ import annotations
 
+import base64
 import json
 import threading
+import time
+import uuid
+from email import policy
+from email.parser import BytesParser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -11,6 +16,13 @@ from typing import Any
 from .pipeline import NusaStackPipeline
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
+SERVER_VERSION = "2.0.0"
+
+OPENAI_MODELS: list[dict[str, Any]] = [
+    {"id": "nusastack-rag", "object": "model", "created": 1735689600, "owned_by": "nusastack"},
+    {"id": "nusaagent-4b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusavoice-small-id", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+]
 
 MCP_TOOLS: list[dict[str, Any]] = [
     {
@@ -62,6 +74,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "query": {"type": "string"},
                 "corpus": {"type": "array", "items": {"type": ["string", "object"]}},
                 "answer": {"type": "string"},
+                "use_agent": {"type": "boolean", "default": False},
                 "top_k": {"type": "integer", "default": 3},
                 "dim": {"type": "integer", "enum": [384, 256, 128, 64], "default": 384},
                 "redact_pii": {"type": "boolean", "default": True},
@@ -71,7 +84,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "nusastack_doc_extract",
-        "description": "Extract structured JSON fields from an Indonesian document image path using NusaDoc (Qwen3-VL-4B LoRA).",
+        "description": "Extract structured JSON fields from an Indonesian document image path using NusaDoc v2 (Qwen3-VL-4B LoRA).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -82,7 +95,227 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "required": ["image_path"],
         },
     },
+    {
+        "name": "nusastack_transcribe",
+        "description": "Transcribe Indonesian WAV audio using NusaVoice Whisper Small ONNX and screen transcript with TamengNusa Guard.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "audio_path": {"type": "string", "description": "Local path to WAV audio file."},
+                "audio_base64": {"type": "string", "description": "Base64-encoded WAV bytes."},
+                "redact": {"type": "boolean", "default": True},
+                "max_tokens": {"type": "integer", "default": 128},
+            },
+        },
+    },
+    {
+        "name": "nusastack_agent_chat",
+        "description": "Run guarded OpenAI-compatible NusaAgent chat with optional RAG retrieval, tool definitions, and NusaVerif audit.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "messages": {"type": "array", "items": {"type": "object"}},
+                "query": {"type": "string"},
+                "corpus": {"type": "array", "items": {"type": ["string", "object"]}},
+                "tools": {"type": "array", "items": {"type": "object"}},
+                "top_k": {"type": "integer", "default": 3},
+                "dim": {"type": "integer", "enum": [384, 256, 128, 64], "default": 384},
+                "verify": {"type": "boolean", "default": True},
+                "redact_pii": {"type": "boolean", "default": True},
+            },
+        },
+    },
 ]
+
+
+def _decode_base64_payload(b64_text: str) -> bytes:
+    cleaned = b64_text.strip()
+    if cleaned.startswith("data:") and "," in cleaned:
+        cleaned = cleaned.split(",", 1)[1]
+    return base64.b64decode(cleaned)
+
+
+def _parse_multipart_form_data(content_type: str, body: bytes) -> tuple[dict[str, bytes], dict[str, str]]:
+    """Parse `multipart/form-data` using stdlib `email.parser.BytesParser` (Python 3.14 safe)."""
+    header = f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode("latin-1")
+    msg = BytesParser(policy=policy.default).parsebytes(header + body)
+    if not msg.is_multipart():
+        raise ValueError("Invalid multipart/form-data request body")
+
+    files: dict[str, bytes] = {}
+    fields: dict[str, str] = {}
+    for part in msg.iter_parts():
+        name = part.get_param("name", header="content-disposition")
+        if not name:
+            continue
+        payload = part.get_payload(decode=True) or b""
+        if part.get_filename() is not None or name in ("file", "audio"):
+            files[str(name)] = payload
+        else:
+            fields[str(name)] = payload.decode("utf-8", errors="replace")
+    return files, fields
+
+
+def _extract_user_message(messages: list[dict[str, Any]]) -> tuple[int | None, str]:
+    for idx in range(len(messages) - 1, -1, -1):
+        msg = messages[idx]
+        if msg.get("role") == "user":
+            content = msg.get("content", "")
+            if isinstance(content, list):
+                txt = " ".join(
+                    str(part.get("text", ""))
+                    for part in content
+                    if isinstance(part, dict) and part.get("type") == "text"
+                ).strip()
+                return idx, txt
+            return idx, str(content)
+    return None, ""
+
+
+def _run_chat_completions(pipeline: NusaStackPipeline, body: dict[str, Any]) -> dict[str, Any]:
+    messages = body.get("messages")
+    if not isinstance(messages, list) or not messages:
+        raise ValueError("`messages` must be a non-empty list of chat message objects")
+
+    req_model = str(body.get("model") or "nusaagent-4b")
+    tools = body.get("tools")
+    corpus = body.get("corpus")
+    verify = bool(body.get("verify", True))
+    redact_pii = bool(body.get("redact_pii", True))
+    top_k = int(body.get("top_k", 3))
+    dim = body.get("dim")
+    threshold = body.get("threshold")
+    temperature = body.get("temperature")
+    max_tokens = body.get("max_tokens")
+
+    timings: dict[str, float] = {}
+    last_user_idx, user_text = _extract_user_message(messages)
+
+    t0 = time.perf_counter()
+    guard_in = pipeline.guard.inspect(user_text, redact=redact_pii)
+    timings["guard_input_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+
+    if guard_in["blocked"]:
+        timings["total_ms"] = timings["guard_input_ms"]
+        refusal = "Permintaan diblokir oleh TamengNusa Guard karena terindikasi ancaman keamanan."
+        return {
+            "id": f"chatcmpl-{uuid.uuid4().hex[:24]}",
+            "object": "chat.completion",
+            "created": int(time.time()),
+            "model": req_model,
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": refusal},
+                    "finish_reason": "content_filter",
+                }
+            ],
+            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            "nusastack_audit": {
+                "status": "blocked",
+                "blocked_at": "guard_input",
+                "safe_query": None,
+                "guard_input": guard_in,
+                "retrieved": [],
+                "verification": None,
+                "guard_output": None,
+                "backend": None,
+                "timings_ms": timings,
+            },
+        }
+
+    safe_query = guard_in["redacted_text"] if redact_pii else user_text
+    sanitized_messages = [dict(m) for m in messages]
+    if last_user_idx is not None and redact_pii:
+        sanitized_messages[last_user_idx]["content"] = safe_query
+
+    retrieved: list[dict[str, Any]] = []
+    context = ""
+    if corpus:
+        t1 = time.perf_counter()
+        retrieved = pipeline.retriever.search(safe_query, corpus=list(corpus), top_k=top_k, dim=dim)
+        timings["retrieve_ms"] = round((time.perf_counter() - t1) * 1000.0, 2)
+        context = "\n\n".join(hit["text"] for hit in retrieved if hit.get("text"))
+
+    t_ag = time.perf_counter()
+    agent_res = pipeline.agent.chat(
+        sanitized_messages,
+        tools=tools,
+        context=context or None,
+        max_new_tokens=int(max_tokens) if max_tokens is not None else None,
+        temperature=float(temperature) if temperature is not None else None,
+    )
+    timings["agent_ms"] = round((time.perf_counter() - t_ag) * 1000.0, 2)
+
+    candidate_answer = str(agent_res.get("content") or "")
+    verification: dict[str, Any] | None = None
+    guard_out: dict[str, Any] | None = None
+    final_answer = candidate_answer
+
+    if candidate_answer:
+        if verify and context.strip():
+            t2 = time.perf_counter()
+            verification = pipeline.verifier.verify(
+                context=context,
+                question=safe_query,
+                answer=candidate_answer,
+                threshold=threshold,
+            )
+            timings["verify_ms"] = round((time.perf_counter() - t2) * 1000.0, 2)
+
+        t3 = time.perf_counter()
+        guard_out = pipeline.guard.inspect(candidate_answer, redact=redact_pii)
+        timings["guard_output_ms"] = round((time.perf_counter() - t3) * 1000.0, 2)
+        final_answer = guard_out["redacted_text"] if redact_pii else candidate_answer
+
+    timings["total_ms"] = round(sum(timings.values()), 2)
+
+    if guard_out and guard_out["blocked"]:
+        status = "blocked"
+        blocked_at: str | None = "guard_output"
+        finish_reason = "content_filter"
+    elif verification is not None and not verification["is_faithful"]:
+        status = "hallucination_flagged"
+        blocked_at = None
+        finish_reason = "tool_calls" if agent_res.get("tool_calls") else "stop"
+    else:
+        status = "ok"
+        blocked_at = None
+        finish_reason = "tool_calls" if agent_res.get("tool_calls") else "stop"
+
+    assistant_message: dict[str, Any] = {"role": "assistant", "content": final_answer}
+    if agent_res.get("tool_calls"):
+        assistant_message["tool_calls"] = [
+            {"id": tc["id"], "type": "function", "function": tc["function"]}
+            for tc in agent_res["tool_calls"]
+        ]
+
+    return {
+        "id": f"chatcmpl-{uuid.uuid4().hex[:24]}",
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": req_model,
+        "choices": [
+            {
+                "index": 0,
+                "message": assistant_message,
+                "finish_reason": finish_reason,
+            }
+        ],
+        "usage": agent_res.get("usage", {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}),
+        "nusastack_audit": {
+            "status": status,
+            "blocked_at": blocked_at,
+            "safe_query": safe_query,
+            "guard_input": guard_in,
+            "retrieved": retrieved,
+            "verification": verification,
+            "guard_output": guard_out,
+            "backend": agent_res.get("backend"),
+            "tool_calls": agent_res.get("tool_calls", []),
+            "timings_ms": timings,
+        },
+    }
 
 
 def _dispatch_mcp_tool(pipeline: NusaStackPipeline, name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -108,6 +341,7 @@ def _dispatch_mcp_tool(pipeline: NusaStackPipeline, name: str, args: dict[str, A
             query=str(args["query"]),
             corpus=list(args["corpus"]),
             answer=args.get("answer"),
+            use_agent=bool(args.get("use_agent", False)),
             top_k=int(args.get("top_k", 3)),
             embed_dim=args.get("dim"),
             redact_pii=bool(args.get("redact_pii", True)),
@@ -118,6 +352,24 @@ def _dispatch_mcp_tool(pipeline: NusaStackPipeline, name: str, args: dict[str, A
             prompt=args.get("prompt"),
             doc_type=args.get("doc_type"),
         )
+    if name == "nusastack_transcribe":
+        if "audio_base64" in args and args["audio_base64"]:
+            audio_src: str | bytes = _decode_base64_payload(str(args["audio_base64"]))
+        elif "audio_path" in args and args["audio_path"]:
+            audio_src = str(args["audio_path"])
+        else:
+            raise ValueError("nusastack_transcribe requires `audio_path` or `audio_base64`")
+        return pipeline.voice.transcribe_and_guard(
+            audio_src,
+            guard=pipeline.guard,
+            redact=bool(args.get("redact", True)),
+            max_tokens=int(args.get("max_tokens", 128)),
+        )
+    if name == "nusastack_agent_chat":
+        payload = dict(args)
+        if not payload.get("messages") and payload.get("query"):
+            payload["messages"] = [{"role": "user", "content": str(payload["query"])}]
+        return _run_chat_completions(pipeline, payload)
     raise KeyError(f"Unknown MCP tool: {name}")
 
 
@@ -128,52 +380,88 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
         def log_message(self, format: str, *args: Any) -> None:
             return
 
+        def _send_cors_headers(self) -> None:
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
         def _send_json(self, status: int, payload: Any) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
+            self._send_cors_headers()
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
-        def _read_json(self) -> dict[str, Any]:
+        def _send_text(self, status: int, text: str) -> None:
+            body = text.encode("utf-8")
+            self.send_response(status)
+            self._send_cors_headers()
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _read_raw_body(self) -> bytes:
             length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(length) if length > 0 else b"{}"
+            return self.rfile.read(length) if length > 0 else b""
+
+        def _read_json(self) -> dict[str, Any]:
+            raw = self._read_raw_body() or b"{}"
             parsed = json.loads(raw.decode("utf-8"))
             if not isinstance(parsed, dict):
                 raise ValueError("JSON request body must be an object")
             return parsed
 
+        def do_OPTIONS(self) -> None:
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self._send_cors_headers()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
         def do_GET(self) -> None:
-            if self.path == "/health":
+            path = self.path.split("?", 1)[0]
+            if path == "/health":
                 self._send_json(
                     HTTPStatus.OK,
                     {
                         "status": "ok",
                         "service": "nusastack",
-                        "version": "1.0.0",
+                        "version": SERVER_VERSION,
                         "tools": [t["name"] for t in MCP_TOOLS],
                     },
                 )
                 return
+            if path == "/v1/models":
+                self._send_json(HTTPStatus.OK, {"object": "list", "data": OPENAI_MODELS})
+                return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown GET path: {self.path}"})
 
         def do_POST(self) -> None:
+            path = self.path.split("?", 1)[0]
             try:
+                if path == "/v1/audio/transcriptions":
+                    self._handle_audio_transcription()
+                    return
+
                 body = self._read_json()
-                if self.path == "/v1/guard":
+                if path == "/v1/guard":
                     res = pipeline.guard.inspect(str(body["text"]), redact=bool(body.get("redact", True)))
                     self._send_json(HTTPStatus.OK, res)
                     return
-                if self.path == "/v1/embed":
+                if path == "/v1/embed":
                     emb = pipeline.retriever.embed(
                         texts=[str(t) for t in body["texts"]],
                         prefix=str(body.get("prefix", "query: ")),
                         dim=body.get("dim"),
                     )
-                    self._send_json(HTTPStatus.OK, {"embeddings": emb.tolist(), "dim": int(emb.shape[1]) if emb.size else 0})
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {"embeddings": emb.tolist(), "dim": int(emb.shape[1]) if emb.size else 0},
+                    )
                     return
-                if self.path == "/v1/retrieve":
+                if path == "/v1/retrieve":
                     hits = pipeline.retriever.search(
                         query=str(body["query"]),
                         corpus=list(body["corpus"]),
@@ -182,7 +470,7 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                     )
                     self._send_json(HTTPStatus.OK, {"hits": hits})
                     return
-                if self.path == "/v1/verify":
+                if path == "/v1/verify":
                     res = pipeline.verifier.verify(
                         context=str(body["context"]),
                         question=str(body.get("question", "")),
@@ -191,11 +479,17 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                     )
                     self._send_json(HTTPStatus.OK, res)
                     return
-                if self.path in ("/v1/pipeline", "/pipeline"):
+                if path in ("/v1/pipeline", "/pipeline"):
+                    audio_arg: bytes | None = None
+                    if body.get("audio_base64"):
+                        audio_arg = _decode_base64_payload(str(body["audio_base64"]))
                     res = pipeline.run(
-                        query=str(body["query"]),
-                        corpus=list(body["corpus"]),
+                        query=body.get("query"),
+                        corpus=list(body.get("corpus", [])),
                         answer=body.get("answer"),
+                        audio=audio_arg,
+                        use_agent=bool(body.get("use_agent", False)),
+                        tools=body.get("tools"),
                         top_k=int(body.get("top_k", 3)),
                         embed_dim=body.get("dim"),
                         verif_threshold=body.get("threshold"),
@@ -203,7 +497,10 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                     )
                     self._send_json(HTTPStatus.OK, res)
                     return
-                if self.path == "/mcp":
+                if path == "/v1/chat/completions":
+                    self._send_json(HTTPStatus.OK, _run_chat_completions(pipeline, body))
+                    return
+                if path == "/mcp":
                     self._handle_mcp(body)
                     return
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown POST path: {self.path}"})
@@ -213,6 +510,60 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                 self._send_json(HTTPStatus.NOT_IMPLEMENTED, {"error": str(exc)})
             except Exception as exc:
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+
+        def _handle_audio_transcription(self) -> None:
+            ctype = self.headers.get("Content-Type", "")
+            raw = self._read_raw_body()
+
+            redact = True
+            max_tokens = 128
+            response_format = "json"
+            audio_bytes: bytes | None = None
+
+            if ctype.lower().startswith("multipart/form-data"):
+                files, fields = _parse_multipart_form_data(ctype, raw)
+                audio_bytes = files.get("file") or files.get("audio")
+                if "redact" in fields:
+                    redact = fields["redact"].strip().lower() not in ("0", "false", "no")
+                if "max_tokens" in fields and fields["max_tokens"].strip():
+                    max_tokens = int(fields["max_tokens"].strip())
+                if "response_format" in fields and fields["response_format"].strip():
+                    response_format = fields["response_format"].strip().lower()
+            else:
+                body = json.loads((raw or b"{}").decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("JSON request body must be an object")
+                if body.get("audio_base64"):
+                    audio_bytes = _decode_base64_payload(str(body["audio_base64"]))
+                redact = bool(body.get("redact", True))
+                max_tokens = int(body.get("max_tokens", 128))
+                response_format = str(body.get("response_format", "json")).lower()
+
+            if not audio_bytes:
+                raise ValueError("Missing audio payload (`file` multipart field or `audio_base64` JSON field)")
+
+            res = pipeline.voice.transcribe_and_guard(
+                audio_bytes,
+                guard=pipeline.guard,
+                redact=redact,
+                max_tokens=max_tokens,
+            )
+            out_text = res["safe_text"] if res["safe_text"] is not None else ""
+            if response_format == "text":
+                self._send_text(HTTPStatus.OK, out_text)
+                return
+
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "text": out_text,
+                    "raw_text": res["text"],
+                    "blocked": res["blocked"],
+                    "language": res["language"],
+                    "duration": res["duration_s"],
+                    "guard": res["guard"],
+                },
+            )
 
         def _handle_mcp(self, rpc: dict[str, Any]) -> None:
             rpc_id = rpc.get("id")
@@ -233,7 +584,7 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                     {
                         "protocolVersion": MCP_PROTOCOL_VERSION,
                         "capabilities": {"tools": {}},
-                        "serverInfo": {"name": "nusastack", "version": "1.0.0"},
+                        "serverInfo": {"name": "nusastack", "version": SERVER_VERSION},
                     }
                 )
             elif method == "notifications/initialized":
@@ -245,7 +596,12 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                 tool_args = params.get("arguments") or {}
                 try:
                     data = _dispatch_mcp_tool(pipeline, tool_name, tool_args)
-                    reply({"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}], "isError": False})
+                    reply(
+                        {
+                            "content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}],
+                            "isError": False,
+                        }
+                    )
                 except KeyError as exc:
                     rpc_error(-32601, str(exc))
             else:
@@ -265,7 +621,7 @@ def start_server(
     port: int = 8765,
     background: bool = False,
 ) -> tuple[ThreadingHTTPServer, threading.Thread | None]:
-    """Start the NusaStack REST + MCP HTTP server."""
+    """Start the NusaStack OpenAI-compatible REST + MCP HTTP server."""
     server = _ReusableThreadingHTTPServer((host, port), _make_handler(pipeline))
     if background:
         thread = threading.Thread(target=server.serve_forever, daemon=True)

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NusaStack v1.0 — Unified Indonesian Sovereign AI Playground (WASM)</title>
+  <title>NusaStack v2.0 — Unified Indonesian Sovereign AI Playground (WASM)</title>
   <link rel="stylesheet" href="./styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
 </head>
@@ -11,29 +11,30 @@
   <div class="container">
     <header class="hero">
       <div class="badge-row">
-        <span class="badge">NusaStack v1.0 Quartet</span>
-        <span class="badge">Stage 0–3 End-to-End Cascade</span>
-        <span class="badge">Lazy Sequential Browser WASM</span>
+        <span class="badge">NusaStack v2.0 Six-Stage Stack</span>
+        <span class="badge">Stage 0a/0b–3 End-to-End Cascade</span>
+        <span class="badge">Browser WASM ONNX + Voice WAV</span>
         <span class="badge">Web Crypto SHA-256 Verified</span>
       </div>
-      <h1>NusaStack v1.0 — Ekosistem AI Berdaulat Indonesia</h1>
+      <h1>NusaStack v2.0 — Ekosistem AI Berdaulat Indonesia</h1>
       <p>
-        Gabungan satu pipeline dari dokumen pindaian (<strong>NusaDoc</strong>), guardrail keamanan &amp; reduksi PII UU-PDP (<strong>TamengNusa</strong>), retrieval semantik Matryoshka 8K (<strong>NusaRAG</strong>), hingga audit halusinasi tingkat-token (<strong>NusaVerif</strong>). Tiga tahap ONNX berjalan langsung di browser Anda tanpa server backend.
+        Pipeline terpadu dari dokumen pindaian 9-genre (<strong>NusaDoc v2</strong>) &amp; input suara Indonesia (<strong>NusaVoice Whisper ONNX</strong>), guardrail ancaman &amp; reduksi PII UU-PDP (<strong>TamengNusa</strong>), retrieval semantik Matryoshka (<strong>NusaRAG</strong>), pratinjau tool-call agentik (<strong>NusaAgent</strong>), hingga audit halusinasi tingkat-token (<strong>NusaVerif</strong>).
       </p>
       <div class="stack-links">
-        <a href="https://huggingface.co/spaces/ridloabelian/nusadoc-playground" target="_blank" rel="noopener">📄 NusaDoc Playground (Qwen3-VL-4B)</a>
+        <a href="https://huggingface.co/ridloabelian/nusadoc-v2-qwen3-vl-4b-lora" target="_blank" rel="noopener">📄 NusaDoc v2 (Qwen3-VL-4B)</a>
+        <a href="https://huggingface.co/ridloabelian/nusavoice-whisper-small-onnx" target="_blank" rel="noopener">🎙️ NusaVoice Whisper ONNX</a>
         <a href="https://huggingface.co/ridloabelian/tamengnusa-mmbert-guard-onnx" target="_blank" rel="noopener">🛡️ TamengNusa ONNX (136 MB)</a>
         <a href="https://huggingface.co/ridloabelian/nusarag-mmbert-embed-onnx" target="_blank" rel="noopener">🔎 NusaRAG ONNX (163 MB)</a>
+        <a href="https://huggingface.co/ridloabelian/nusaagent-qwen3-4b-lora" target="_blank" rel="noopener">🤖 NusaAgent (Qwen3-4B)</a>
         <a href="https://huggingface.co/ridloabelian/nusaverif-mmbert-onnx" target="_blank" rel="noopener">✅ NusaVerif ONNX (256 MB)</a>
         <a href="https://github.com/ridloabelian/nusastack" target="_blank" rel="noopener">📦 GitHub SDK &amp; MCP Server</a>
-        <a href="https://huggingface.co/spaces/ridloabelian/ecosystem-hub" target="_blank" rel="noopener">🌐 Ecosystem Hub</a>
       </div>
     </header>
 
     <div class="status-bar">
       <div class="status-pill">
         <span id="status-dot" class="dot ready"></span>
-        <span id="status-text">Siap. Pilih skenario atau dokumen NusaDoc lalu jalankan cascade (model WASM diunduh bertahap hanya saat dibutuhkan).</span>
+        <span id="status-text">Siap. Pilih skenario, unggah audio WAV, atau muat dokumen NusaDoc lalu jalankan cascade WASM.</span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button id="btn-clear-cache" class="btn-secondary" type="button">Bersihkan Cache Browser</button>
@@ -53,10 +54,13 @@
         <input id="input-query" type="text" placeholder="Masukkan pertanyaan bahasa Indonesia..." />
 
         <label for="input-corpus">2. Korpus Dokumen (Pisahkan tiap dokumen dengan baris ---)</label>
-        <textarea id="input-corpus" rows="7" placeholder="Tempelkan beberapa paragraf atau hasil ekstraksi NusaDoc dipisahkan ---"></textarea>
+        <textarea id="input-corpus" rows="6" placeholder="Tempelkan beberapa paragraf atau hasil ekstraksi NusaDoc dipisahkan ---"></textarea>
 
         <label for="input-answer">3. Jawaban Kandidat LLM (Diaudit NusaVerif &amp; Output Guard)</label>
         <textarea id="input-answer" rows="4" placeholder="Tempelkan jawaban yang akan diverifikasi terhadap konteks terambil..."></textarea>
+
+        <label for="input-agent-endpoint">4. Endpoint NusaAgent Opsional (Kosongkan untuk Pratinjau Luring)</label>
+        <input id="input-agent-endpoint" type="text" placeholder="http://127.0.0.1:8765/v1/chat/completions (opsional)" />
 
         <div class="controls-row">
           <div style="min-width:150px;">
@@ -83,25 +87,45 @@
         <div class="latency-strip" id="latency-strip"></div>
       </section>
 
-      <section class="card">
-        <h2>
-          <span>Stage 0: Sampel Dokumen Pindaian NusaDoc</span>
-          <span class="stage-pill ok">Pre-Extracted OCR Ref</span>
-        </h2>
-        <div id="doc-pills" class="preset-strip"></div>
-        <div class="doc-preview-box">
-          <img id="doc-preview-img" alt="Pratinjau dokumen sintetis NusaDoc" />
-          <div>
-            <pre id="doc-preview-json" class="json-box"></pre>
-            <div style="margin-top:8px;">
-              <button id="btn-load-doc" class="btn-secondary" type="button">Sisipkan ke Korpus RAG</button>
+      <div class="stack-col">
+        <section class="card">
+          <h2>
+            <span>Stage 0a · Sampel Dokumen Pindaian NusaDoc v2</span>
+            <span class="stage-pill ok">Pre-Extracted OCR Ref</span>
+          </h2>
+          <div id="doc-pills" class="preset-strip"></div>
+          <div class="doc-preview-box">
+            <img id="doc-preview-img" alt="Pratinjau dokumen sintetis NusaDoc" />
+            <div>
+              <pre id="doc-preview-json" class="json-box"></pre>
+              <div style="margin-top:8px;">
+                <button id="btn-load-doc" class="btn-secondary" type="button">Sisipkan ke Korpus RAG</button>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        <section class="card">
+          <h2>
+            <span>Stage 0b · NusaVoice Audio ASR (WASM / WAV / Mikrofon)</span>
+            <span id="stage0b-badge" class="stage-pill">Menunggu Audio</span>
+          </h2>
+          <div class="voice-controls">
+            <label for="input-audio-file" style="margin-top:0;">Unggah Berkas WAV (8/16/32-bit PCM)</label>
+            <input id="input-audio-file" type="file" accept=".wav,audio/wav" />
+            <div class="controls-row" style="margin-top:8px;">
+              <button id="btn-record-mic" class="btn-secondary" type="button">🎙️ Rekam Mikrofon</button>
+              <button id="btn-demo-audio" class="btn-secondary" type="button">🔊 Uji WAV Sintetis</button>
+              <button id="btn-transcribe-audio" class="btn-secondary" type="button">Transkripsi WASM + Salin ke Query</button>
+            </div>
+            <audio id="audio-preview" controls style="width:100%;margin-top:10px;"></audio>
+          </div>
+          <div id="stage0b-output" class="stage-output" style="min-height:72px;margin-top:10px;">Unggah berkas <code>.wav</code> atau rekam mikrofon untuk transkripsi NusaVoice lokal (16 kHz log-mel STFT).</div>
+        </section>
+      </div>
     </main>
 
-    <section class="grid-3">
+    <section class="grid-4">
       <div class="card">
         <h2>
           <span>Tahap 1 · TamengNusa Guard</span>
@@ -120,6 +144,14 @@
 
       <div class="card">
         <h2>
+          <span>Tahap 2.5 · NusaAgent Tool-Call</span>
+          <span id="stage25-badge" class="stage-pill">Menunggu</span>
+        </h2>
+        <div id="stage25-output" class="stage-output">Pratinjau XML <code>&lt;tool_call&gt;</code> &amp; normalisasi nominal Rupiah akan tampil di sini.</div>
+      </div>
+
+      <div class="card">
+        <h2>
           <span>Tahap 3 · NusaVerif Span Audit</span>
           <span id="stage3-badge" class="stage-pill">Menunggu</span>
         </h2>
@@ -130,7 +162,7 @@
     <section class="card" style="margin-top:16px;">
       <h2>
         <span>Integritas Aset ONNX WASM (Web Crypto SHA-256)</span>
-        <span class="stage-pill">Verified Registry</span>
+        <span class="stage-pill">Verified Registry v2.0</span>
       </h2>
       <table class="sha-table">
         <thead>

@@ -1,0 +1,171 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NusaStack v2.0 Indonesian Sovereign AI API",
+    "version": "2.0.0",
+    "description": "OpenAPI 3.1.0 Custom Tool specification for Dify covering TamengNusa Guard, NusaRAG Retrieval, NusaVerif Hallucination Audit, Full Pipeline, and OpenAI-compatible NusaAgent Chat Completions."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8765",
+      "description": "Local NusaStack HTTP REST & OpenAI Server"
+    }
+  ],
+  "paths": {
+    "/v1/guard": {
+      "post": {
+        "operationId": "nusastackGuard",
+        "summary": "Inspect Indonesian text for threats and redact UU-PDP PII",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                  "text": { "type": "string" },
+                  "redact": { "type": "boolean", "default": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Guardrail classification and UU-PDP PII redaction result"
+          }
+        }
+      }
+    },
+    "/v1/retrieve": {
+      "post": {
+        "operationId": "nusastackRetrieve",
+        "summary": "Retrieve top-k Indonesian passages with NusaRAG Matryoshka embeddings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query", "corpus"],
+                "properties": {
+                  "query": { "type": "string" },
+                  "corpus": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  },
+                  "top_k": { "type": "integer", "default": 3 },
+                  "dim": { "type": "integer", "enum": [384, 256, 128, 64], "default": 384 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ranked corpus hits with cosine scores"
+          }
+        }
+      }
+    },
+    "/v1/verify": {
+      "post": {
+        "operationId": "nusastackVerify",
+        "summary": "Audit answer faithfulness token-by-token against retrieved context",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["context", "answer"],
+                "properties": {
+                  "context": { "type": "string" },
+                  "question": { "type": "string", "default": "" },
+                  "answer": { "type": "string" },
+                  "threshold": { "type": "number", "default": 0.4 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Span-level hallucination audit result"
+          }
+        }
+      }
+    },
+    "/v1/pipeline": {
+      "post": {
+        "operationId": "nusastackPipeline",
+        "summary": "Execute full Guard -> Retrieve -> Agent -> Verify cascade",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query", "corpus"],
+                "properties": {
+                  "query": { "type": "string" },
+                  "corpus": { "type": "array", "items": { "type": "string" } },
+                  "answer": { "type": "string" },
+                  "use_agent": { "type": "boolean", "default": false },
+                  "top_k": { "type": "integer", "default": 3 },
+                  "dim": { "type": "integer", "enum": [384, 256, 128, 64], "default": 384 },
+                  "redact_pii": { "type": "boolean", "default": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "End-to-end cascade output with timings and stage audit"
+          }
+        }
+      }
+    },
+    "/v1/chat/completions": {
+      "post": {
+        "operationId": "nusastackChatCompletions",
+        "summary": "OpenAI-compatible guarded Chat Completions with NusaAgent and NusaVerif",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["messages"],
+                "properties": {
+                  "model": { "type": "string", "default": "nusaagent-4b" },
+                  "messages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["role", "content"],
+                      "properties": {
+                        "role": { "type": "string" },
+                        "content": { "type": "string" }
+                      }
+                    }
+                  },
+                  "corpus": { "type": "array", "items": { "type": "string" } },
+                  "tools": { "type": "array", "items": { "type": "object" } },
+                  "verify": { "type": "boolean", "default": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OpenAI ChatCompletion object augmented with nusastack_audit"
+          }
+        }
+      }
+    }
+  }
+}

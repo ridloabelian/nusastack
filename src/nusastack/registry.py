@@ -40,8 +40,28 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
         },
     },
     "doc": {
-        "repo_id": "ridloabelian/nusadoc-qwen3-vl-4b-lora",
+        "repo_id": "ridloabelian/nusadoc-v2-qwen3-vl-4b-lora",
         "base_model": "Qwen/Qwen3-VL-4B-Instruct",
+        "files": {},
+    },
+    "voice": {
+        "repo_id": "ridloabelian/nusavoice-whisper-small-onnx",
+        "encoder_relpath": "onnx/encoder_model_quantized.onnx",
+        "decoder_relpath": "onnx/decoder_model_quantized.onnx",
+        "tokenizer_relpath": "tokenizer.json",
+        "config_relpath": "voice_config.json",
+        "files": {
+            "onnx/encoder_model_quantized.onnx": "76964fe5143b43660470c9ec3c5416906bb5ed20c5d8e44a818e0e431eda6fce",
+            "onnx/decoder_model_quantized.onnx": "f8bd17bdfe2582059bdc8064160ac8fe43c32e5a2e69651452bfd62710f790b3",
+            "tokenizer.json": "7b469ff15eb7816315aa45eec391f5943d639b9d73d110f5c003df5192fd54e3",
+            "voice_config.json": "23cbc78cb90b94233f73b1f9678271dbcf6f0613a0c5a877f5ed558595113ddb",
+        },
+        "optional_hashes": {},
+    },
+    "agent": {
+        "repo_id": "ridloabelian/nusaagent-qwen3-4b-lora",
+        "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+        "gguf_repo_id": "ridloabelian/nusaagent-qwen3-4b-gguf",
         "files": {},
     },
 }

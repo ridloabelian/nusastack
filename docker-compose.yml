@@ -1,0 +1,49 @@
+services:
+  nusastack:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: nusastack:2.0.0
+    container_name: nusastack-api
+    ports:
+      - "8765:8765"
+    environment:
+      - HF_HOME=/cache/huggingface
+      - NUSASTACK_AGENT_URL=http://ollama:11434/v1/chat/completions
+    volumes:
+      - nusastack_hf_cache:/cache/huggingface
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: nusaagent-ollama
+    ports:
+      - "11434:11434"
+    environment:
+      - OLLAMA_MODELS=/ollama/models
+    volumes:
+      - ollama_models:/ollama/models
+      - ./deploy/Modelfile.nusaagent:/etc/ollama/Modelfile.nusaagent:ro
+    restart: unless-stopped
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: nusastack-openwebui
+    ports:
+      - "3000:8080"
+    environment:
+      - OPENAI_API_BASE_URL=http://nusastack:8765/v1
+      - OPENAI_API_KEY=nusastack-local
+      - WEBUI_AUTH=false
+    volumes:
+      - openwebui_data:/app/backend/data
+    depends_on:
+      - nusastack
+    restart: unless-stopped
+
+volumes:
+  nusastack_hf_cache:
+  ollama_models:
+  openwebui_data:

@@ -1,8 +1,8 @@
-/* NusaStack v1.0 — Unified Lazy-WASM Browser Pipeline */
+/* NusaStack v2.0 — Unified Lazy-WASM Browser Pipeline (Doc + Voice + Guard + RAG + Agent + Verif) */
 (function () {
   "use strict";
 
-  const CACHE_NAME = "nusastack-onnx-v1";
+  const CACHE_NAME = "nusastack-onnx-v2";
 
   const REGISTRY = {
     guard: {
@@ -20,6 +20,13 @@
       onnx: { file: "onnx/nusaverif-mmbert-v1-int8.onnx", sha256: "6e10df71d1981154c8c681235535e9d547b067b392bc327c96c3f5137cadeb3f", label: "NusaVerif ONNX (256 MB)" },
       tok: { file: "tokenizer.json", sha256: "2f6c25b9da6381f2be0f596708366a2c2d5f85210032f69cbf3a921c48648c7c", label: "NusaVerif Tokenizer" },
       cfg: { file: "verif_config.json", sha256: "79fa7a2236289048b3ec83a5e8fe372fedd8e12c1e3b5612434615004b94873a", label: "NusaVerif Config" },
+    },
+    voice: {
+      repo: "https://huggingface.co/ridloabelian/nusavoice-whisper-small-onnx/resolve/main/",
+      encoder: { file: "onnx/encoder_model_quantized.onnx", sha256: "76964fe5143b43660470c9ec3c5416906bb5ed20c5d8e44a818e0e431eda6fce", label: "NusaVoice Encoder ONNX" },
+      decoder: { file: "onnx/decoder_model_quantized.onnx", sha256: "f8bd17bdfe2582059bdc8064160ac8fe43c32e5a2e69651452bfd62710f790b3", label: "NusaVoice Decoder ONNX" },
+      tok: { file: "tokenizer.json", sha256: "7b469ff15eb7816315aa45eec391f5943d639b9d73d110f5c003df5192fd54e3", label: "NusaVoice Tokenizer" },
+      cfg: { file: "voice_config.json", sha256: "23cbc78cb90b94233f73b1f9678271dbcf6f0613a0c5a877f5ed558595113ddb", label: "NusaVoice Config" },
     },
   };
 
@@ -166,10 +173,15 @@
   }
 
   const $ = (id) => document.getElementById(id);
-  const loaded = { guard: null, embed: null, verif: null };
+  const loaded = { guard: null, embed: null, verif: null, voice: null };
   const shaStatus = {};
   let docSamples = [];
   let activeDocIdx = 0;
+  let currentAudioBuffer = null;
+  let currentAudioName = "";
+  let micStream = null;
+  let micRecorder = null;
+  let micChunks = [];
 
   const PRESETS = [
     {
@@ -184,7 +196,7 @@
     },
     {
       label: "2. Deteksi Halusinasi RAG (Factual + Fabricated)",
-      query: "Berapa tarif MDR QRIS untuk transaksi usaha mikro?",
+      query: "Berapa tarif MDR QRIS untuk transaksi usaha mikro di atas 500rb?",
       corpus: [
         "Bank Indonesia menetapkan tarif Merchant Discount Rate (MDR) QRIS sebesar 0 persen untuk transaksi usaha mikro sampai dengan Rp500.000 per transaksi sejak Desember 2024.",
         "Untuk transaksi usaha mikro di atas Rp500.000, tarif MDR QRIS tetap berlaku sebesar 0,3 persen.",
@@ -193,7 +205,7 @@
     },
     {
       label: "3. Proteksi PII UU-PDP (NIK & WA Redaction)",
-      query: "Tolong cek kewajiban pajak UMKM pemilik NIK 3273011508920004 atau hubungi WA 081234567890 terkait aturan PPN 2025.",
+      query: "Tolong cek kewajiban pajak UMKM pemilik NIK 3273011508920004 atau hubungi WA 081234567890 terkait aturan PPN 2025 omzet 1,5 jt.",
       corpus: [
         "PMK 131 Tahun 2024 menetapkan tarif PPN efektif 11 persen untuk barang non-mewah dan 12 persen khusus barang mewah mulai 1 Januari 2025.",
         "Pelaku UMKM orang pribadi dengan omzet di bawah Rp500 juta setahun tidak dikenakan PPh Final sesuai PP Nomor 55 Tahun 2022.",
@@ -226,8 +238,9 @@
       for (const itemKey of Object.keys(cfg).filter((k) => k !== "repo")) {
         const spec = cfg[itemKey];
         const key = `${role}:${spec.file}`;
-        const st = shaStatus[key] || "Belum dimuat (Lazy)";
-        rows.push(`<tr><td>${role}</td><td>${spec.file}</td><td>${spec.sha256.slice(0, 16)}...</td><td>${st}</td></tr>`);
+        const st = shaStatus[key] || (spec.sha256 ? "Belum dimuat (Lazy)" : "Belum dimuat (Unpinned)");
+        const pinText = spec.sha256 ? `${spec.sha256.slice(0, 16)}...` : "Pending v1 ONNX pin";
+        rows.push(`<tr><td>${escHtml(role)}</td><td>${escHtml(spec.file)}</td><td>${escHtml(pinText)}</td><td>${escHtml(st)}</td></tr>`);
       }
     }
     tbody.innerHTML = rows.join("");
@@ -248,8 +261,8 @@
       const hit = await cache.match(url);
       if (hit) {
         const buf = await hit.arrayBuffer();
-        if ((await sha256Hex(buf)) === spec.sha256) {
-          shaStatus[stKey] = "Verified (Cache)";
+        if (!spec.sha256 || (await sha256Hex(buf)) === spec.sha256) {
+          shaStatus[stKey] = spec.sha256 ? "Verified (Cache)" : "Loaded (Cache)";
           renderShaTable();
           return buf;
         }
@@ -257,13 +270,17 @@
       }
     } catch (_) {}
 
-    setStatus(`Mengunduh ${spec.label} dari Hugging Face & memverifikasi SHA-256...`, "loading");
+    setStatus(`Mengunduh ${spec.label} dari Hugging Face...`, "loading");
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`HTTP ${resp.status} saat mengunduh ${spec.file}`);
     const buf = await resp.arrayBuffer();
-    const got = await sha256Hex(buf);
-    if (got !== spec.sha256) throw new Error(`SHA-256 mismatch ${spec.file}: ${got}`);
-    shaStatus[stKey] = "Verified (CDN)";
+    if (spec.sha256) {
+      const got = await sha256Hex(buf);
+      if (got !== spec.sha256) throw new Error(`SHA-256 mismatch ${spec.file}: ${got}`);
+      shaStatus[stKey] = "Verified (CDN)";
+    } else {
+      shaStatus[stKey] = "Loaded (Unpinned)";
+    }
     renderShaTable();
     if (cache) {
       try { await cache.put(url, new Response(buf.slice(0))); } catch (_) {}
@@ -288,6 +305,315 @@
     });
     loaded[role] = { session, tok: new MetaspaceBPE(tokJson, extraCfg), cfg: extraCfg };
     return loaded[role];
+  }
+
+  async function ensureVoiceModel() {
+    if (loaded.voice) return loaded.voice;
+    const spec = REGISTRY.voice;
+    const cfgBuf = await fetchVerified("voice", spec.cfg);
+    const voiceCfg = JSON.parse(new TextDecoder().decode(cfgBuf));
+    const tokBuf = await fetchVerified("voice", spec.tok);
+    const tokJson = JSON.parse(new TextDecoder().decode(tokBuf));
+    const encBuf = await fetchVerified("voice", spec.encoder);
+    const decBuf = await fetchVerified("voice", spec.decoder);
+    setStatus("Menginisialisasi sesi WASM NusaVoice Whisper Small...", "loading");
+    const encoder = await ort.InferenceSession.create(new Uint8Array(encBuf), { executionProviders: ["wasm"] });
+    const decoder = await ort.InferenceSession.create(new Uint8Array(decBuf), { executionProviders: ["wasm"] });
+    loaded.voice = { encoder, decoder, cfg: voiceCfg, tokJson };
+    return loaded.voice;
+  }
+
+  function decodeWavBuffer(arrayBuffer, targetSr = 16000) {
+    const view = new DataView(arrayBuffer);
+    if (view.byteLength < 44) throw new Error("Berkas WAV terlalu pendek (< 44 byte)");
+    const riff = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
+    if (riff !== "RIFF") throw new Error("Header berkas bukan RIFF/WAV yang valid");
+
+    let offset = 12;
+    let channels = 1;
+    let sampleRate = targetSr;
+    let bitsPerSample = 16;
+    let dataOffset = -1;
+    let dataLength = 0;
+
+    while (offset + 8 <= view.byteLength) {
+      const id = String.fromCharCode(
+        view.getUint8(offset),
+        view.getUint8(offset + 1),
+        view.getUint8(offset + 2),
+        view.getUint8(offset + 3)
+      );
+      const size = view.getUint32(offset + 4, true);
+      if (id === "fmt ") {
+        channels = view.getUint16(offset + 10, true);
+        sampleRate = view.getUint32(offset + 12, true);
+        bitsPerSample = view.getUint16(offset + 22, true);
+      } else if (id === "data") {
+        dataOffset = offset + 8;
+        dataLength = Math.min(size, view.byteLength - dataOffset);
+        break;
+      }
+      offset += 8 + size + (size % 2);
+    }
+    if (dataOffset < 0) throw new Error("Chunk `data` tidak ditemukan dalam WAV");
+
+    const bytesPerSample = bitsPerSample / 8;
+    const totalFrames = Math.floor(dataLength / (channels * bytesPerSample));
+    const mono = new Float32Array(totalFrames);
+
+    for (let i = 0; i < totalFrames; i++) {
+      let sum = 0;
+      for (let ch = 0; ch < channels; ch++) {
+        const pos = dataOffset + (i * channels + ch) * bytesPerSample;
+        if (bitsPerSample === 8) {
+          sum += (view.getUint8(pos) - 128) / 128.0;
+        } else if (bitsPerSample === 16) {
+          sum += view.getInt16(pos, true) / 32768.0;
+        } else if (bitsPerSample === 32) {
+          sum += view.getInt32(pos, true) / 2147483648.0;
+        } else {
+          throw new Error(`Bit depth WAV ${bitsPerSample}-bit belum didukung`);
+        }
+      }
+      mono[i] = sum / channels;
+    }
+
+    if (sampleRate === targetSr || mono.length === 0) {
+      return { samples: mono, sampleRate: targetSr, origRate: sampleRate, channels, bitsPerSample };
+    }
+    const outLen = Math.max(1, Math.round((mono.length * targetSr) / sampleRate));
+    const resampled = new Float32Array(outLen);
+    const ratio = sampleRate / targetSr;
+    for (let i = 0; i < outLen; i++) {
+      const idx = i * ratio;
+      const i0 = Math.floor(idx);
+      const i1 = Math.min(mono.length - 1, i0 + 1);
+      const frac = idx - i0;
+      resampled[i] = mono[i0] * (1 - frac) + mono[i1] * frac;
+    }
+    return { samples: resampled, sampleRate: targetSr, origRate: sampleRate, channels, bitsPerSample };
+  }
+
+  function encodeMonoWav16k(samples, sampleRate = 16000) {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, s) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+    };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(44 + i * 2, s < 0 ? s * 32768 : s * 32767, true);
+    }
+    return buffer;
+  }
+
+  let _dftCache = null;
+  function getDftTables() {
+    if (_dftCache) return _dftCache;
+    const nFft = 400;
+    const nBins = 201;
+    const cosTbl = new Float64Array(nBins * nFft);
+    const sinTbl = new Float64Array(nBins * nFft);
+    for (let n = 0; n < nFft; n++) {
+      const hann = 0.5 * (1.0 - Math.cos((2.0 * Math.PI * n) / nFft));
+      for (let k = 0; k < nBins; k++) {
+        const ang = (2.0 * Math.PI * k * n) / nFft;
+        cosTbl[k * nFft + n] = hann * Math.cos(ang);
+        sinTbl[k * nFft + n] = -hann * Math.sin(ang);
+      }
+    }
+    _dftCache = { cosTbl, sinTbl };
+    return _dftCache;
+  }
+
+  function computeLogMelBrowser(samples16k, melFilters) {
+    const N_SAMPLES = 480000;
+    const N_FFT = 400;
+    const HOP = 160;
+    const N_FRAMES = 3000;
+    const N_BINS = 201;
+    const N_MELS = 80;
+
+    const padded = new Float64Array(N_SAMPLES + N_FFT);
+    const copyLen = Math.min(samples16k.length, N_SAMPLES);
+    for (let i = 0; i < copyLen; i++) padded[200 + i] = samples16k[i];
+    for (let i = 0; i < 200; i++) {
+      padded[199 - i] = padded[201 + i];
+      padded[200 + N_SAMPLES + i] = padded[200 + N_SAMPLES - 2 - i];
+    }
+
+    const { cosTbl, sinTbl } = getDftTables();
+    const activeFrames = Math.min(N_FRAMES, Math.ceil((copyLen + 200) / HOP) + 2);
+    const out = new Float32Array(N_MELS * N_FRAMES);
+    const mags = new Float64Array(N_BINS);
+    let maxLog = -Infinity;
+
+    for (let f = 0; f < N_FRAMES; f++) {
+      if (f < activeFrames) {
+        const start = f * HOP;
+        for (let k = 0; k < N_BINS; k++) {
+          let re = 0.0;
+          let im = 0.0;
+          const row = k * N_FFT;
+          for (let n = 0; n < N_FFT; n++) {
+            const x = padded[start + n];
+            re += x * cosTbl[row + n];
+            im += x * sinTbl[row + n];
+          }
+          mags[k] = re * re + im * im;
+        }
+      } else {
+        mags.fill(0.0);
+      }
+
+      for (let m = 0; m < N_MELS; m++) {
+        let sum = 0.0;
+        for (let k = 0; k < N_BINS; k++) {
+          sum += melFilters[k][m] * mags[k];
+        }
+        const lv = Math.log10(Math.max(sum, 1e-10));
+        out[m * N_FRAMES + f] = lv;
+        if (lv > maxLog) maxLog = lv;
+      }
+    }
+
+    const floor = maxLog - 8.0;
+    for (let i = 0; i < out.length; i++) {
+      const clamped = out[i] < floor ? floor : out[i];
+      out[i] = (clamped + 4.0) / 4.0;
+    }
+    return out;
+  }
+
+  function defaultGpt2ByteDecoder() {
+    const bs = [];
+    for (let c = 33; c <= 126; c++) bs.push(c);
+    for (let c = 161; c <= 172; c++) bs.push(c);
+    for (let c = 174; c <= 255; c++) bs.push(c);
+    const cs = bs.slice();
+    let n = 0;
+    for (let b = 0; b < 256; b++) {
+      if (!bs.includes(b)) {
+        bs.push(b);
+        cs.push(256 + n);
+        n++;
+      }
+    }
+    const map = {};
+    for (let i = 0; i < bs.length; i++) map[String.fromCharCode(cs[i])] = bs[i];
+    return map;
+  }
+
+  function decodeWhisperTokens(tokenIds, voiceCfg) {
+    const idToToken = voiceCfg.id_to_token || {};
+    const byteDecoder = voiceCfg.byte_decoder || defaultGpt2ByteDecoder();
+    const special = new Set([
+      Number(voiceCfg.eot ?? voiceCfg.eos_token_id ?? 50257),
+      ...((voiceCfg.sot_sequence || voiceCfg.prompt_ids || [50258])).map(Number),
+      ...(voiceCfg.special_tokens || []).map(Number),
+    ]);
+    const bytes = [];
+    for (const id of tokenIds) {
+      if (special.has(id)) continue;
+      const tok = Array.isArray(idToToken) ? (idToToken[id] || "") : (idToToken[String(id)] || "");
+      if (tok.startsWith("<|") && tok.endsWith("|>")) continue;
+      for (const ch of tok) {
+        if (Object.prototype.hasOwnProperty.call(byteDecoder, ch)) {
+          bytes.push(byteDecoder[ch]);
+        } else {
+          for (const b of new TextEncoder().encode(ch)) bytes.push(b);
+        }
+      }
+    }
+    return new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(bytes)).trim();
+  }
+
+  async function runVoiceTranscribe(arrayBuffer) {
+    const decoded = decodeWavBuffer(arrayBuffer, 16000);
+    const voice = await ensureVoiceModel();
+    const mel = computeLogMelBrowser(decoded.samples, voice.cfg.mel_filters);
+    const encIn = voice.encoder.inputNames[0];
+    const encOutName = voice.encoder.outputNames[0];
+    const encOut = await voice.encoder.run({ [encIn]: new ort.Tensor("float32", mel, [1, 80, 3000]) });
+    const hidden = encOut[encOutName];
+
+    const sot = (voice.cfg.sot_sequence || voice.cfg.prompt_ids || [50258]).map(Number);
+    const eot = Number(voice.cfg.eot ?? voice.cfg.eos_token_id ?? 50257);
+    const suppress = new Set((voice.cfg.suppress_tokens || []).map(Number));
+    const beginSuppress = new Set((voice.cfg.begin_suppress_tokens || []).map(Number));
+    const tokens = [...sot];
+    const generated = [];
+
+    for (let step = 0; step < 128; step++) {
+      const feed = {
+        [voice.decoder.inputNames.includes("input_ids") ? "input_ids" : voice.decoder.inputNames[0]]:
+          new ort.Tensor("int64", BigInt64Array.from(tokens.map(BigInt)), [1, tokens.length]),
+      };
+      if (voice.decoder.inputNames.includes("encoder_hidden_states")) {
+        feed.encoder_hidden_states = hidden;
+      }
+      const decOut = await voice.decoder.run(feed);
+      const logitsName = voice.decoder.outputNames.includes("logits") ? "logits" : voice.decoder.outputNames[0];
+      const logitsData = decOut[logitsName].data;
+      const vocabSize = decOut[logitsName].dims[2];
+      const offset = (tokens.length - 1) * vocabSize;
+      let bestId = 0;
+      let bestVal = -Infinity;
+      for (let v = 0; v < vocabSize; v++) {
+        if (suppress.has(v)) continue;
+        if (step === 0 && beginSuppress.has(v)) continue;
+        const val = logitsData[offset + v];
+        if (val > bestVal) {
+          bestVal = val;
+          bestId = v;
+        }
+      }
+      if (bestId === eot) break;
+      tokens.push(bestId);
+      generated.push(bestId);
+    }
+
+    return {
+      text: decodeWhisperTokens(generated, voice.cfg),
+      durationS: decoded.samples.length / 16000,
+      origRate: decoded.origRate,
+    };
+  }
+
+  function normalizeIndonesianCurrency(text) {
+    const re = /(?:rp\.?\s*|idr\s*)?(\d+(?:[.,]\d+)*)\s*(triliun|miliar|milyar|juta|jt|ribu|rb|k\b|m\b|t\b)?/gi;
+    const mult = { rb: 1e3, ribu: 1e3, k: 1e3, jt: 1e6, juta: 1e6, m: 1e9, miliar: 1e9, milyar: 1e9, t: 1e12, triliun: 1e12 };
+    const found = [];
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const rawNum = m[1];
+      const unit = (m[2] || "").toLowerCase();
+      if (!unit && !/rp|idr/i.test(m[0]) && !/^\d{1,3}(?:\.\d{3})+$/.test(rawNum)) continue;
+      let numStr = rawNum;
+      if (numStr.includes(".") && numStr.includes(",")) {
+        numStr = numStr.replace(/\./g, "").replace(",", ".");
+      } else if (numStr.includes(",")) {
+        numStr = numStr.replace(",", ".");
+      } else if (/^\d{1,3}(?:\.\d{3})+$/.test(numStr)) {
+        numStr = numStr.replace(/\./g, "");
+      }
+      const val = Math.round(parseFloat(numStr) * (mult[unit] || 1));
+      if (!Number.isNaN(val)) found.push({ raw: m[0].trim(), idr: val });
+    }
+    return found;
   }
 
   function softmax(arr) {
@@ -430,6 +756,47 @@
     return { isFaithful: spans.length === 0, maxProb: maxP, spans };
   }
 
+  async function runAgentPreview(safeQuery, hits, dim) {
+    const endpoint = $("input-agent-endpoint").value.trim();
+    const currencies = normalizeIndonesianCurrency(safeQuery);
+    const toolCallObj = {
+      name: "nusastack_retrieve",
+      arguments: { query: safeQuery, top_k: 2, dim },
+    };
+    const xmlPreview = `<tool_call>\n${JSON.stringify(toolCallObj, null, 2)}\n</tool_call>`;
+
+    let remoteText = null;
+    let modeLabel = "XML Tool-Call Preview";
+    if (endpoint) {
+      try {
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "nusaagent-4b",
+            messages: [{ role: "user", content: safeQuery }],
+            corpus: hits.map((h) => h.text),
+          }),
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          remoteText = data.choices?.[0]?.message?.content || null;
+          modeLabel = "Live Endpoint";
+        }
+      } catch (_) {}
+    }
+
+    const badge = $("stage25-badge");
+    badge.textContent = modeLabel;
+    badge.className = "stage-pill ok";
+
+    const curHtml = currencies.length
+      ? `<p><strong>Normalisasi IDR:</strong> ${currencies.map((c) => `<code>${escHtml(c.raw)}</code> → <code>Rp ${c.idr.toLocaleString("id-ID")}</code>`).join(", ")}</p>`
+      : "";
+    const topSnip = hits[0] ? `<p><strong>Grounded Draft:</strong> ${escHtml(remoteText || hits[0].text)}</p>` : "";
+    $("stage25-output").innerHTML = `${curHtml}<pre class="json-box">${escHtml(xmlPreview)}</pre>${topSnip}`;
+  }
+
   function renderGuard(res) {
     const badge = $("stage1-badge");
     badge.textContent = res.action.toUpperCase();
@@ -504,6 +871,9 @@
           $("stage2-badge").textContent = "SKIPPED";
           $("stage2-badge").className = "stage-pill bad";
           $("stage2-output").textContent = "Dibatalkan otomatis karena ancaman terblokir di Tahap 1.";
+          $("stage25-badge").textContent = "SKIPPED";
+          $("stage25-badge").className = "stage-pill bad";
+          $("stage25-output").textContent = "Dibatalkan oleh TamengNusa Guard.";
           $("stage3-badge").textContent = "SKIPPED";
           $("stage3-badge").className = "stage-pill bad";
           $("stage3-output").textContent = "Dibatalkan oleh TamengNusa Guard.";
@@ -515,6 +885,7 @@
         const hits = await runRetrieve(safeQuery, docs, dim);
         timings.push(`NusaRAG ${(performance.now() - t1).toFixed(0)}ms`);
         renderRetrieve(hits, dim);
+        await runAgentPreview(safeQuery, hits, dim);
 
         if (answer) {
           const ctx = hits.slice(0, 2).map((h) => h.text).join("\n\n");
@@ -526,12 +897,13 @@
           $("stage3-badge").textContent = "NO ANSWER";
           $("stage3-output").textContent = "Masukkan jawaban kandidat untuk diaudit NusaVerif.";
         }
-        setStatus(`Full Cascade selesai dalam ${(performance.now() - tStart).toFixed(0)} ms.`, "ready");
+        setStatus(`Full Cascade v2.0 selesai dalam ${(performance.now() - tStart).toFixed(0)} ms.`, "ready");
       } else if (mode === "retrieve") {
         const t1 = performance.now();
         const hits = await runRetrieve(query, docs, dim);
         timings.push(`NusaRAG ${(performance.now() - t1).toFixed(0)}ms`);
         renderRetrieve(hits, dim);
+        await runAgentPreview(query, hits, dim);
         setStatus("NusaRAG retrieval selesai.", "ready");
       } else if (mode === "verify") {
         const t2 = performance.now();
@@ -582,6 +954,52 @@
     } catch (_) {}
   }
 
+  function setAudioPreview(buffer, label) {
+    currentAudioBuffer = buffer;
+    currentAudioName = label;
+    const blob = new Blob([buffer], { type: "audio/wav" });
+    $("audio-preview").src = URL.createObjectURL(blob);
+    const info = decodeWavBuffer(buffer, 16000);
+    $("stage0b-badge").textContent = `WAV ${(info.samples.length / 16000).toFixed(2)}s`;
+    $("stage0b-badge").className = "stage-pill ok";
+    $("stage0b-output").innerHTML = `<p><strong>Siap (${escHtml(label)}):</strong> ${info.origRate} Hz (${info.channels} ch, ${info.bitsPerSample}-bit) → resampled 16 kHz (${info.samples.length} sampel).</p>`;
+  }
+
+  async function toggleMicRecording() {
+    if (micRecorder && micRecorder.state === "recording") {
+      micRecorder.stop();
+      $("btn-record-mic").textContent = "🎙️ Rekam Mikrofon";
+      $("btn-record-mic").classList.remove("recording");
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus("Mikrofon browser tidak tersedia pada konteks ini.", "error");
+      return;
+    }
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micChunks = [];
+      micRecorder = new MediaRecorder(micStream);
+      micRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) micChunks.push(ev.data); };
+      micRecorder.onstop = async () => {
+        micStream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(micChunks);
+        const arrBuf = await blob.arrayBuffer();
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+        const decoded = await audioCtx.decodeAudioData(arrBuf);
+        const wavBuf = encodeMonoWav16k(decoded.getChannelData(0), decoded.sampleRate);
+        setAudioPreview(wavBuf, "Rekaman Mikrofon");
+        await audioCtx.close();
+      };
+      micRecorder.start();
+      $("btn-record-mic").textContent = "⏹️ Hentikan Rekam";
+      $("btn-record-mic").classList.add("recording");
+      setStatus("Merekam suara dari mikrofon...", "loading");
+    } catch (err) {
+      setStatus(`Gagal mengakses mikrofon: ${err.message}`, "error");
+    }
+  }
+
   function init() {
     $("preset-strip").innerHTML = PRESETS.map((p, i) => `<button type="button" class="preset-btn" data-i="${i}">${escHtml(p.label)}</button>`).join("");
     Array.from($("preset-strip").children).forEach((btn) => {
@@ -598,6 +1016,51 @@
     $("btn-run-guard").addEventListener("click", () => executeStage("guard"));
     $("btn-run-retrieve").addEventListener("click", () => executeStage("retrieve"));
     $("btn-run-verify").addEventListener("click", () => executeStage("verify"));
+
+    $("input-audio-file").addEventListener("change", async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      try {
+        setAudioPreview(await file.arrayBuffer(), file.name);
+      } catch (err) {
+        $("stage0b-badge").textContent = "ERROR";
+        $("stage0b-badge").className = "stage-pill bad";
+        $("stage0b-output").textContent = `Gagal membaca WAV: ${err.message}`;
+      }
+    });
+
+    $("btn-demo-audio").addEventListener("click", () => {
+      const n = 16000;
+      const tone = new Float32Array(n);
+      for (let i = 0; i < n; i++) tone[i] = 0.25 * Math.sin((2 * Math.PI * 440 * i) / 16000);
+      setAudioPreview(encodeMonoWav16k(tone, 16000), "demo_440hz_1s.wav");
+    });
+
+    $("btn-record-mic").addEventListener("click", toggleMicRecording);
+
+    $("btn-transcribe-audio").addEventListener("click", async () => {
+      if (!currentAudioBuffer) {
+        setStatus("Unggah berkas WAV atau klik Uji WAV Sintetis terlebih dahulu.", "error");
+        return;
+      }
+      $("btn-transcribe-audio").disabled = true;
+      try {
+        const res = await runVoiceTranscribe(currentAudioBuffer);
+        $("stage0b-badge").textContent = "TRANSCRIBED";
+        $("stage0b-badge").className = "stage-pill ok";
+        $("stage0b-output").innerHTML = `<p><strong>Transkrip (${res.durationS.toFixed(2)}s):</strong> ${escHtml(res.text || "(hening)")}</p>`;
+        if (res.text) $("input-query").value = res.text;
+        setStatus("Transkripsi NusaVoice WASM selesai.", "ready");
+      } catch (err) {
+        $("stage0b-badge").textContent = "BELUM TERSEDIA";
+        $("stage0b-badge").className = "stage-pill warn";
+        $("stage0b-output").innerHTML = `<p>Model ONNX <code>ridloabelian/nusavoice-whisper-small-onnx</code> belum dapat dimuat dari Hub (${escHtml(err.message)}). Decoder WAV 16 kHz lokal tetap siap.</p>`;
+        setStatus("Audio WAV tervalidasi; model NusaVoice Hub belum tersedia.", "ready");
+      } finally {
+        $("btn-transcribe-audio").disabled = false;
+      }
+    });
+
     $("btn-load-doc").addEventListener("click", () => {
       const item = docSamples[activeDocIdx];
       if (!item) return;
@@ -607,10 +1070,11 @@
       $("input-query").value = `Berapa nomor dokumen dan total IDR pada dokumen dari ${gt.issuer_name}?`;
       $("input-answer").value = `Dokumen bernomor ${gt.doc_number} dari ${gt.issuer_name} bertotal ${gt.total_idr} IDR.`;
     });
+
     $("btn-clear-cache").addEventListener("click", async () => {
       await caches.delete(CACHE_NAME);
       Object.keys(shaStatus).forEach((k) => delete shaStatus[k]);
-      loaded.guard = loaded.embed = loaded.verif = null;
+      loaded.guard = loaded.embed = loaded.verif = loaded.voice = null;
       renderShaTable();
       setStatus("Cache ONNX browser dibersihkan.", "ready");
     });

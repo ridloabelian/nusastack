@@ -8,7 +8,7 @@
       "doc_type": "faktur_pajak_ppn",
       "issuer_name": "CV Mulia Bahan Bangunan",
       "issuer_tax_or_reg_id": "99.269.462.0-028.000",
-      "doc_number": "010.TCL-212.0001000",
+      "doc_number": "040.025-25.00520011",
       "doc_date": "04 Desember 2025",
       "recipient_name": "PT Global Konsumen Abadi",
       "line_items": [
@@ -29,79 +29,91 @@
       "tax_or_deduction_idr": 1721500,
       "total_idr": 17371500,
       "currency": "IDR",
-      "summary_markdown": "**CV Mulia Bahan Bangunan** (`010.TCL-212.0001000`) · 04 Desember 2025 · 2 item · Total: **Rp 17.371.500**"
+      "summary_markdown": "**CV Mulia Bahan Bangunan** (`040.025-25.00520011`) · 04 Desember 2025 · 2 item · Total: **Rp 17.371.500**"
     }
   },
   {
-    "id": "test_clean_tables_idr__invoice_b2b_kwitansi__0040",
-    "doc_type": "invoice_b2b_kwitansi",
+    "id": "test_clean_tables_idr__rekening_koran_mutasi__0072",
+    "doc_type": "rekening_koran_mutasi",
     "split": "test_clean_tables_idr",
-    "image_filename": "test_clean_tables_idr__invoice_b2b_kwitansi__0040.jpg",
+    "image_filename": "test_clean_tables_idr__rekening_koran_mutasi__0072.jpg",
     "ground_truth": {
-      "doc_type": "invoice_b2b_kwitansi",
-      "issuer_name": "PT Mega Artha Indosistem",
-      "issuer_tax_or_reg_id": "99.266.283.4-021.000",
-      "doc_number": "INV/TCL/2025/0140",
-      "doc_date": "19 Januari 2025",
-      "recipient_name": "Sdr. Hendra Wijaya",
+      "doc_type": "rekening_koran_mutasi",
+      "issuer_name": "Bank Bahari Nusantara Cab. Denpasar",
+      "issuer_tax_or_reg_id": "99.298.183.0-028.000",
+      "doc_number": "MUT/2025/01/40072",
+      "doc_date": "14 Januari 2025",
+      "recipient_name": "PT Global Konsumen Abadi",
       "line_items": [
         {
-          "description": "Modul Pembaca Kartu Pintar USB",
-          "qty": 4,
-          "unit_price_idr": 650000,
-          "amount_idr": 2600000
+          "description": "Transfer Masuk BI-FAST Pembayaran B2B",
+          "qty": 2,
+          "unit_price_idr": 3150000,
+          "amount_idr": 6300000
         },
         {
-          "description": "Printer Label Barcode Industri",
-          "qty": 5,
-          "unit_price_idr": 2950000,
-          "amount_idr": 14750000
+          "description": "Setoran Kliring Tagihan Kontrak",
+          "qty": 2,
+          "unit_price_idr": 2600000,
+          "amount_idr": 5200000
         },
         {
-          "description": "Paket Audit Keamanan Infrastruktur",
+          "description": "Penerimaan Dana Settlement Merchant",
           "qty": 1,
-          "unit_price_idr": 6800000,
-          "amount_idr": 6800000
+          "unit_price_idr": 4400000,
+          "amount_idr": 4400000
         }
       ],
-      "subtotal_idr": 24150000,
-      "tax_or_deduction_idr": 2656500,
-      "total_idr": 26806500,
+      "subtotal_idr": 15900000,
+      "tax_or_deduction_idr": 35000,
+      "total_idr": 15865000,
       "currency": "IDR",
-      "summary_markdown": "**PT Mega Artha Indosistem** (`INV/TCL/2025/0140`) · 19 Januari 2025 · 3 item · Total: **Rp 26.806.500**"
+      "summary_markdown": "**Bank Bahari Nusantara Cab. Denpasar** (`MUT/2025/01/40072`) · 14 Januari 2025 · 3 item · Total: **Rp 15.865.000**"
     }
   },
   {
-    "id": "test_stamp_skew_degraded__nota_retribusi_pemda__0080",
-    "doc_type": "nota_retribusi_pemda",
-    "split": "test_stamp_skew_degraded",
-    "image_filename": "test_stamp_skew_degraded__nota_retribusi_pemda__0080.jpg",
+    "id": "test_camera_perspective_shadow__surat_jalan_logistik__0084",
+    "doc_type": "surat_jalan_logistik",
+    "split": "test_camera_perspective_shadow",
+    "image_filename": "test_camera_perspective_shadow__surat_jalan_logistik__0084.jpg",
     "ground_truth": {
-      "doc_type": "nota_retribusi_pemda",
-      "issuer_name": "UPTD Taman Niaga",
-      "issuer_tax_or_reg_id": "REG-TDG-37327",
-      "doc_number": "SKRD/TDG/0180/2025",
-      "doc_date": "20 Agustus 2025",
-      "recipient_name": "Sekretariat Proyek II",
+      "doc_type": "surat_jalan_logistik",
+      "issuer_name": "PT Cahaya Kurir Barat",
+      "issuer_tax_or_reg_id": "99.430.342.3-044.000",
+      "doc_number": "SJ/ARM-2025/0184",
+      "doc_date": "18 Oktober 2025",
+      "recipient_name": "Sdr. Budi Santoso",
       "line_items": [
         {
-          "description": "Retribusi Angkutan Barang Daerah",
-          "qty": 3,
-          "unit_price_idr": 225000,
-          "amount_idr": 675000
+          "description": "Koli Filter Udara HEPA Ruangan Bersih",
+          "qty": 10,
+          "unit_price_idr": 960000,
+          "amount_idr": 9600000
         },
         {
-          "description": "Biaya Legalisasi Dokumen",
-          "qty": 2,
-          "unit_price_idr": 50000,
-          "amount_idr": 100000
+          "description": "Peti Monitor Kerja & Stasiun Operator",
+          "qty": 6,
+          "unit_price_idr": 1680000,
+          "amount_idr": 10080000
+        },
+        {
+          "description": "Palet Bahan Kemasan Plastik Industri",
+          "qty": 5,
+          "unit_price_idr": 450000,
+          "amount_idr": 2250000
+        },
+        {
+          "description": "Karton Alat Ukur Kelembaban Digital",
+          "qty": 6,
+          "unit_price_idr": 840000,
+          "amount_idr": 5040000
         }
       ],
-      "subtotal_idr": 775000,
-      "tax_or_deduction_idr": 25000,
-      "total_idr": 800000,
+      "subtotal_idr": 26970000,
+      "tax_or_deduction_idr": 100000,
+      "total_idr": 27070000,
       "currency": "IDR",
-      "summary_markdown": "**UPTD Taman Niaga** (`SKRD/TDG/0180/2025`) · 20 Agustus 2025 · 2 item · Total: **Rp 800.000**"
+      "summary_markdown": "**PT Cahaya Kurir Barat** (`SJ/ARM-2025/0184`) · 18 Oktober 2025 · 4 item · Total: **Rp 27.070.000**"
     }
   }
 ]

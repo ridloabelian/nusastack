@@ -1,82 +1,92 @@
-# NusaStack v1.0 — Indonesian Sovereign AI Orchestration SDK, REST/MCP Server & Unified WASM
+# NusaStack v2.0 — Indonesian Sovereign AI Orchestration SDK, OpenAI/MCP Server & Unified WASM
 
 [![NusaStack Playground](https://img.shields.io/badge/HF%20Space-nusastack--playground-blue)](https://huggingface.co/spaces/ridloabelian/nusastack-playground)
-[![NusaDoc](https://img.shields.io/badge/Stage%200-NusaDoc%20Qwen3--VL-indigo)](https://huggingface.co/ridloabelian/nusadoc-qwen3-vl-4b-lora)
+[![NusaDoc v2](https://img.shields.io/badge/Stage%200a-NusaDoc%20v2%20Qwen3--VL-indigo)](https://huggingface.co/ridloabelian/nusadoc-v2-qwen3-vl-4b-lora)
+[![NusaVoice](https://img.shields.io/badge/Stage%200b-NusaVoice%20Whisper%20ONNX-purple)](https://huggingface.co/ridloabelian/nusavoice-whisper-small-onnx)
 [![TamengNusa](https://img.shields.io/badge/Stage%201-TamengNusa%20ONNX-emerald)](https://huggingface.co/ridloabelian/tamengnusa-mmbert-guard-onnx)
 [![NusaRAG](https://img.shields.io/badge/Stage%202-NusaRAG%20ONNX-cyan)](https://huggingface.co/ridloabelian/nusarag-mmbert-embed-onnx)
+[![NusaAgent](https://img.shields.io/badge/Stage%202.5-NusaAgent%20Qwen3--4B-amber)](https://huggingface.co/ridloabelian/nusaagent-qwen3-4b-lora)
 [![NusaVerif](https://img.shields.io/badge/Stage%203-NusaVerif%20ONNX-teal)](https://huggingface.co/ridloabelian/nusaverif-mmbert-onnx)
-[![Ecosystem Hub](https://img.shields.io/badge/Hub-ecosystem--hub-orange)](https://huggingface.co/spaces/ridloabelian/ecosystem-hub)
 [![License](https://img.shields.io/badge/License-Apache--2.0-lightgrey)](./LICENSE)
 
-**NusaStack v1.0** menyatukan seluruh kuartet AI berdaulat bahasa Indonesia menjadi satu SDK Python zero-PyTorch (pure `onnxruntime` + `numpy` + Pure-Python Metaspace BPE), server **HTTP REST API + MCP JSON-RPC 2.0** berbasis Python stdlib (`ThreadingHTTPServer`), serta playground WebAssembly browser 100% lokal dengan verifikasi **SHA-256**.
+**NusaStack v2.0** menyatukan enam tahap ekosistem AI berdaulat bahasa Indonesia menjadi satu SDK Python zero-PyTorch (`numpy` + `onnxruntime` + `huggingface-hub`), server **OpenAI-compatible REST API + MCP JSON-RPC 2.0 (7 tool)** berbasis Python stdlib (kompatibel penuh dengan Python 3.14+), stack Docker Compose (`nusastack` + `ollama` + `open-webui`), integrasi n8n / Dify / WhatsApp, dan playground browser WebAssembly.
 
 ---
 
-## Arsitektur Kuartet NusaStack (Stage 0 → Stage 3)
+## Arsitektur 6 Tahap NusaStack v2.0
 
-| Tahap | Proyek | Model & Format | Tugas Utama | Metrik Terverifikasi |
+| Tahap | Proyek | Model & Format | Tugas Utama |
+| --- | --- | --- | --- |
+| **Stage 0a** | [**NusaDoc v2**](https://huggingface.co/ridloabelian/nusadoc-v2-qwen3-vl-4b-lora) | `Qwen/Qwen3-VL-4B-Instruct` LoRA | Ekstraksi OCR pindaian 9 genre dokumen Indonesia → JSON & Markdown |
+| **Stage 0b** | [**NusaVoice**](https://huggingface.co/ridloabelian/nusavoice-whisper-small-onnx) | `whisper-small` ONNX Quantized | ASR suara Indonesia pure-NumPy log-mel STFT + greedy ONNX decoder |
+| **Stage 1** | [**TamengNusa**](https://huggingface.co/ridloabelian/tamengnusa-mmbert-guard-onnx) | `mmBERT` Multi-Task ONNX QUInt8 (`136 MB`) | Blokir ancaman siber (judol, APK phishing, pinjol ilegal) & reduksi PII UU-PDP |
+| **Stage 2** | [**NusaRAG**](https://huggingface.co/ridloabelian/nusarag-mmbert-embed-onnx) | `mmBERT` Matryoshka ONNX QUInt8 (`163 MB`) | Retrieval asimetris `query:`/`passage:` dimensi fleksibel (`384/256/128/64d`) |
+| **Stage 2.5** | [**NusaAgent**](https://huggingface.co/ridloabelian/nusaagent-qwen3-4b-lora) | `Qwen/Qwen3-4B-Instruct-2507` LoRA / GGUF | Sintesis RAG & `<tool_call>` JSON via Ollama/OpenAI HTTP, HF lokal, atau fallback luring |
+| **Stage 3** | [**NusaVerif**](https://huggingface.co/ridloabelian/nusaverif-mmbert-onnx) | `mmBERT` Token Classifier ONNX QUInt8 (`256 MB`) | Auditor halusinasi tingkat-token & penyorot span karakter palsu (`max_len=2048`) |
+
+---
+
+## Ringkasan Benchmark Terukur Ekosistem
+
+| Proyek | Model & Evaluasi Unseen | Hasil Base | Hasil Fine-Tuned / ONNX | Peningkatan Kunci |
 | --- | --- | --- | --- | --- |
-| **Stage 0** | [**NusaDoc**](https://huggingface.co/ridloabelian/nusadoc-qwen3-vl-4b-lora) | `Qwen/Qwen3-VL-4B-Instruct` LoRA (`bfloat16`) | Ekstraksi OCR pindaian dokumen Indonesia → JSON & Markdown | **`75.00%`** exact record (+15.83 pp vs Base), **`99.72%`** tax IDR exact (`n=360`) |
-| **Stage 1** | [**TamengNusa**](https://huggingface.co/ridloabelian/tamengnusa-mmbert-guard-onnx) | `mmBERT` Multi-Task ONNX QUInt8 (`136 MB`) | Blokir ancaman siber (judol, APK phishing, pinjol ilegal) & reduksi PII UU-PDP | **`100%`** zero-PyTorch edge inference + deteksi obfuskasi homoglyph/leetspeak |
-| **Stage 2** | [**NusaRAG**](https://huggingface.co/ridloabelian/nusarag-mmbert-embed-onnx) | `mmBERT` Matryoshka ONNX QUInt8 (`163 MB`) | Retrieval asimetris `query:`/`passage:` dimensi fleksibel (`384/256/128/64d`) | Normalisasi L2 langsung di ONNX untuk RAG korpus regulasi & finansial ID |
-| **Stage 3** | [**NusaVerif**](https://huggingface.co/ridloabelian/nusaverif-mmbert-onnx) | `mmBERT` Token Classifier ONNX QUInt8 (`256 MB`) | Auditor halusinasi tingkat-token & penyorot span karakter palsu (`max_len=2048`) | Verifikasi span deterministik ambang default `0.40` |
+| **NusaDoc v2.0** | `Qwen3-VL-4B` LoRA (`n = 324` docs × `9` genre + 3D kamera) | `73.46%` exact / `96.64%` field | **`80.86%`** exact / **`97.81%`** field | New 3 genre `+19.44 pp` (`79.63%`), Kamera 3D **`+18.51 pp`** (`78.70%`) |
+| **NusaVoice v1.0** | `whisper-small` `QUInt8` ONNX (`n = 560` klip + `200` FLEURS `id_id`) | `53.98%` WER / `7.54%` ITN | **`17.41%`** WER / **`91.65%`** ITN | Telepon UMKM **`99.24%`** entity ITN recall (`93.5 MB` + `300.23 MB`) |
+| **TamengNusa v1.0** | `mmBERT` Guard ONNX (`135.11 MB`) + Qwen3-4B Judge | — / `0.2467` | **`0.9756`** Macro-F1 (`0.9967` LLM) | `1.000` Judol F1 held-out + `0.9187` PII Micro-F1 adversarial |
+| **NusaRAG v1.0** | `mmBERT` Matryoshka ONNX (`162.85 MB`) + 0.6B Reranker | `0.2947` nDCG | **`0.8368`** nDCG (`0.8190` ONNX) | Context `8K` (`0.7163` ONNX `256d` di dokumen jebakan `>=660w`) |
+| **NusaAgent-4B v1.0** | `Qwen3-4B-Instruct-2507` LoRA / GGUF (`n = 420` trajektori) | `49.52%` overall | **`99.76%`** overall (`val 0.0035`) | Abstention `1.43% -> 100.0%` (`+98.57 pp`), Prompt-Injection **`100.0%`** |
+| **NusaVerif v1.0** | `mmBERT` Span Detector `C5` ONNX (`255.71 MB`) | `0.1616` Span-F1 | **`0.9824`** Span-F1 (`0.0000` drop) | Konteks `<=2048` tok; `97.75%–98.24%` Span-F1 (`543.99 ms` CPU) |
 
 ---
 
 ## Instalasi & Pemakaian Python SDK
 
-Pipeline inti berjalan tanpa PyTorch maupun FastAPI (cocok di kontainer minimal/Alpine Linux):
-
 ```bash
 pip install -e .
-# Opsional bila ingin menjalankan NusaDoc Qwen3-VL secara lokal (bukan endpoint HTTP):
+# Opsional bila ingin inference lokal HF PeftModel:
 pip install -e ".[doc]"
+pip install -e ".[agent]"
 ```
 
 ```python
 from nusastack import NusaStackPipeline
 
-pipeline = NusaStackPipeline()  # mengunduh & memverifikasi SHA-256 otomatis dari HF Hub
-
+pipeline = NusaStackPipeline()
 res = pipeline.run(
     query="Berapa tarif PPN barang non-mewah tahun 2025 untuk NIK 3273011508920004?",
     corpus=[
         "PMK 131/2024 menetapkan tarif PPN efektif barang non-mewah tetap 11% via nilai lain 11/12 mulai 1 Januari 2025.",
         "MDR QRIS usaha mikro hingga Rp500.000 sebesar 0%.",
     ],
-    answer="Tarif efektif PPN untuk barang non-mewah tetap sebesar 11 persen mulai 1 Januari 2025.",
+    use_agent=True,
 )
-print(res["status"], res["safe_query"], res["verification"]["is_faithful"])
+print(res["status"], res["safe_query"], res["final_answer"])
 ```
 
 ---
 
-## CLI, HTTP REST API & MCP Server (Stdlib Zero-Dependency)
-
-Jalankan server REST + **Model Context Protocol (MCP JSON-RPC 2.0)** lokal:
+## CLI, OpenAI HTTP API & MCP Server (Stdlib)
 
 ```bash
 nusastack serve --host 127.0.0.1 --port 8765
+nusastack transcribe --audio sample.wav --guard
+nusastack chat --query "Berapa tarif PPN 2025?" --doc "PMK 131/2024..." --mode fallback
 ```
 
-### Endpoint REST
+### Endpoint REST & OpenAI-Compatible
 - `GET /health`
-- `POST /v1/guard` — Inspeksi ancaman + reduksi PII UU-PDP
-- `POST /v1/embed` — Vektorisasi Matryoshka (`384/256/128/64`)
-- `POST /v1/retrieve` — Peringkat top-k korpus RAG
-- `POST /v1/verify` — Verifikasi halusinasi jawaban token-demi-token
-- `POST /v1/pipeline` — Cascade penuh Guard → Retrieve → Verify
-- `POST /mcp` — JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`) untuk 5 tool (`nusastack_guard`, `nusastack_retrieve`, `nusastack_verify`, `nusastack_pipeline`, `nusastack_doc_extract`)
+- `GET /v1/models` — daftar `nusastack-rag`, `nusaagent-4b`, `nusavoice-small-id`
+- `POST /v1/chat/completions` — Chat Completions OpenAI (`messages`, `tools`, `corpus`, `verify`) + `nusastack_audit`
+- `POST /v1/audio/transcriptions` — Whisper API (`multipart/form-data` atau JSON `audio_base64`) dengan guardrail TamengNusa
+- `POST /v1/guard`, `POST /v1/embed`, `POST /v1/retrieve`, `POST /v1/verify`, `POST /v1/pipeline`
+- `POST /mcp` — JSON-RPC 2.0 (7 tool: `nusastack_guard`, `nusastack_retrieve`, `nusastack_verify`, `nusastack_pipeline`, `nusastack_doc_extract`, `nusastack_transcribe`, `nusastack_agent_chat`)
 
 ---
 
-## Verifikasi Integritas SHA-256 (`src/nusastack/registry.py`)
+## Docker & Integrasi Ekosistem
 
-Setiap berkas ONNX & tokenizer diverifikasi otomatis terhadap pin kriptografis:
-- `guard` ONNX: `1c8fa8454f003bf3e9ba699b6a44e39e08bb3dd30ed7cffe70f9eab07152732e`
-- `guard` `tokenizer.json`: `f1d63190fe930b3ae2b8f041ad4fc1681b92d05c63e26429d543fccd1e1b66e5`
-- `embed` ONNX: `681eb2d7a62e499dd471d0c6f8794d29b948f2f6c2f5564ffb504a2a17ff1d32`
-- `embed` `tokenizer.json`: `6f714ec2039a33e3139628a12a155780499a1d5f86797d7c972fe411426e270d`
-- `verif` ONNX: `6e10df71d1981154c8c681235535e9d547b067b392bc327c96c3f5137cadeb3f`
-- `verif` `tokenizer.json`: `2f6c25b9da6381f2be0f596708366a2c2d5f85210032f69cbf3a921c48648c7c`
-- `verif` `verif_config.json`: `79fa7a2236289048b3ec83a5e8fe372fedd8e12c1e3b5612434615004b94873a`
+- `docker compose up -d` — menjalankan `nusastack` (`:8765`), `ollama` (`:11434`, lihat `deploy/Modelfile.nusaagent`), dan `open-webui` (`:3000`)
+- `integrations/openwebui_pipeline.py` — OpenWebUI Pipe dengan badge audit `TamengNusa` & `NusaVerif`
+- `integrations/n8n_nusastack_workflow.json` — alur n8n Webhook → `/v1/pipeline` → Switch status
+- `integrations/dify_openapi_tool.json` — skema OpenAPI 3.1.0 untuk Dify Custom Tools
+- `integrations/whatsapp_webhook_bridge.py` — bridge webhook WhatsApp (Fonnte & Meta Cloud API)

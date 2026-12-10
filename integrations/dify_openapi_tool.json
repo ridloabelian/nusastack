@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "NusaStack v2.0 Indonesian Sovereign AI API",
-    "version": "2.0.0",
-    "description": "OpenAPI 3.1.0 Custom Tool specification for Dify covering TamengNusa Guard, NusaRAG Retrieval, NusaVerif Hallucination Audit, Full Pipeline, and OpenAI-compatible NusaAgent Chat Completions."
+    "title": "NusaStack v2.1 Indonesian Sovereign AI API",
+    "version": "2.1.0",
+    "description": "OpenAPI 3.1.0 Custom Tool specification for Dify covering all 9 NusaStack v2.1 roles: TamengNusa Guard, NusaDialek-4B Regional Normalizer, NusaRAG Retrieval, NusaVerif Audit, NusaSpeak TTS (/v1/audio/speech), Full Pipeline, and OpenAI-compatible Chat Completions (nusaagent-4b, nusaedu-8b, nusadialek-4b)."
   },
   "servers": [
     {
@@ -131,7 +131,7 @@
     "/v1/chat/completions": {
       "post": {
         "operationId": "nusastackChatCompletions",
-        "summary": "OpenAI-compatible guarded Chat Completions with NusaAgent and NusaVerif",
+        "summary": "OpenAI-compatible guarded Chat Completions with NusaAgent-4B, NusaEdu-8B, or NusaDialek-4B + NusaVerif",
         "requestBody": {
           "required": true,
           "content": {
@@ -140,7 +140,11 @@
                 "type": "object",
                 "required": ["messages"],
                 "properties": {
-                  "model": { "type": "string", "default": "nusaagent-4b" },
+                  "model": {
+                    "type": "string",
+                    "default": "nusaagent-4b",
+                    "enum": ["nusaagent-4b", "nusaedu-8b", "nusadialek-4b"]
+                  },
                   "messages": {
                     "type": "array",
                     "items": {
@@ -163,6 +167,65 @@
         "responses": {
           "200": {
             "description": "OpenAI ChatCompletion object augmented with nusastack_audit"
+          }
+        }
+      }
+    },
+    "/v1/audio/speech": {
+      "post": {
+        "operationId": "nusastackAudioSpeech",
+        "summary": "OpenAI-compatible Indonesian TTS synthesis & normalization via NusaSpeak",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["input"],
+                "properties": {
+                  "model": { "type": "string", "default": "nusaspeak-1" },
+                  "input": { "type": "string" },
+                  "voice": { "type": "string", "default": "wanita_standar" },
+                  "normalize": { "type": "boolean", "default": true },
+                  "normalize_only": { "type": "boolean", "default": false },
+                  "response_format": { "type": "string", "default": "wav", "enum": ["wav", "json"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "16 kHz mono WAV audio bytes or JSON normalized payload"
+          }
+        }
+      }
+    },
+    "/v1/dialect/normalize": {
+      "post": {
+        "operationId": "nusastackDialectNormalize",
+        "summary": "Normalize 8 Indonesian regional languages/dialects into standard Indonesian RAG queries via NusaDialek-4B",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                  "text": { "type": "string" },
+                  "dialect": { "type": "string" },
+                  "corpus": { "type": "array", "items": { "type": "string" } },
+                  "top_k": { "type": "integer", "default": 3 },
+                  "dim": { "type": "integer", "default": 256 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Normalized standard Indonesian query, detected dialect/register, and optional RAG hits"
           }
         }
       }

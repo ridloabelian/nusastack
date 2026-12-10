@@ -1,4 +1,4 @@
-"""Zero-dependency stdlib OpenAI-compatible HTTP REST + MCP JSON-RPC 2.0 server for NusaStack v2.0."""
+"""Zero-dependency stdlib OpenAI-compatible HTTP REST + MCP JSON-RPC 2.0 server for NusaStack v2.1."""
 
 from __future__ import annotations
 
@@ -14,14 +14,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from .pipeline import NusaStackPipeline
+from .speak import normalize_for_tts
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
-SERVER_VERSION = "2.0.0"
+SERVER_VERSION = "2.1.0"
 
 OPENAI_MODELS: list[dict[str, Any]] = [
     {"id": "nusastack-rag", "object": "model", "created": 1735689600, "owned_by": "nusastack"},
     {"id": "nusaagent-4b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusaedu-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusadialek-4b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusavoice-small-id", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusaspeak-id", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
 ]
 
 MCP_TOOLS: list[dict[str, Any]] = [
@@ -67,7 +71,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "nusastack_pipeline",
-        "description": "Execute the full NusaStack Guard -> Retrieve -> Answer Verify cascade in one call.",
+        "description": "Execute the full NusaStack Guard -> Dialect -> Retrieve -> Answer Verify cascade in one call.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -75,6 +79,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "corpus": {"type": "array", "items": {"type": ["string", "object"]}},
                 "answer": {"type": "string"},
                 "use_agent": {"type": "boolean", "default": False},
+                "normalize_dialect": {"type": "boolean", "default": False},
                 "top_k": {"type": "integer", "default": 3},
                 "dim": {"type": "integer", "enum": [384, 256, 128, 64], "default": 384},
                 "redact_pii": {"type": "boolean", "default": True},
@@ -110,7 +115,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "nusastack_agent_chat",
-        "description": "Run guarded OpenAI-compatible NusaAgent chat with optional RAG retrieval, tool definitions, and NusaVerif audit.",
+        "description": "Run guarded OpenAI-compatible NusaAgent/NusaEdu chat with optional RAG retrieval, tool definitions, and NusaVerif audit.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -123,6 +128,35 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "verify": {"type": "boolean", "default": True},
                 "redact_pii": {"type": "boolean", "default": True},
             },
+        },
+    },
+    {
+        "name": "nusastack_speak",
+        "description": "Normalize Indonesian text (Rupiah, dates, percentages, acronyms) and synthesize 16 kHz PCM WAV speech via NusaSpeak SpeechT5 ONNX.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string", "description": "Indonesian text to normalize and speak."},
+                "speaker": {"type": "string", "default": "wanita_standar"},
+                "normalize": {"type": "boolean", "default": True},
+                "normalize_only": {"type": "boolean", "default": False},
+            },
+            "required": ["text"],
+        },
+    },
+    {
+        "name": "nusastack_dialect_normalize",
+        "description": "Normalize 8 Nusantara regional languages or code-switched UMKM queries into structured JSON ready for NusaRAG.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string", "description": "Regional or code-switched Indonesian text."},
+                "dialect": {"type": "string", "description": "Optional dialect hint (jawa, sunda, minang, bali, batak_toba, bugis_makassar, banjar, betawi_cs)."},
+                "corpus": {"type": "array", "items": {"type": ["string", "object"]}},
+                "top_k": {"type": "integer", "default": 3},
+                "dim": {"type": "integer", "enum": [384, 256, 128, 64], "default": 256},
+            },
+            "required": ["text"],
         },
     },
 ]
@@ -318,6 +352,19 @@ def _run_chat_completions(pipeline: NusaStackPipeline, body: dict[str, Any]) -> 
     }
 
 
+def _run_dialect_normalize(pipeline: NusaStackPipeline, body: dict[str, Any]) -> dict[str, Any]:
+    text = str(body.get("text") or "")
+    dialect = body.get("dialect")
+    res = pipeline.dialect.normalize_query(text, dialect=str(dialect) if dialect else None)
+    corpus = body.get("corpus")
+    if isinstance(corpus, list) and corpus:
+        top_k = int(body.get("top_k", 3))
+        dim = body.get("dim", 256)
+        hits = pipeline.retriever.search(res["rag_query"], corpus=corpus, top_k=top_k, dim=dim)
+        res["hits"] = hits
+    return res
+
+
 def _dispatch_mcp_tool(pipeline: NusaStackPipeline, name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "nusastack_guard":
         return pipeline.guard.inspect(str(args["text"]), redact=bool(args.get("redact", True)))
@@ -342,6 +389,7 @@ def _dispatch_mcp_tool(pipeline: NusaStackPipeline, name: str, args: dict[str, A
             corpus=list(args["corpus"]),
             answer=args.get("answer"),
             use_agent=bool(args.get("use_agent", False)),
+            normalize_dialect=bool(args.get("normalize_dialect", False)),
             top_k=int(args.get("top_k", 3)),
             embed_dim=args.get("dim"),
             redact_pii=bool(args.get("redact_pii", True)),
@@ -370,6 +418,29 @@ def _dispatch_mcp_tool(pipeline: NusaStackPipeline, name: str, args: dict[str, A
         if not payload.get("messages") and payload.get("query"):
             payload["messages"] = [{"role": "user", "content": str(payload["query"])}]
         return _run_chat_completions(pipeline, payload)
+    if name == "nusastack_speak":
+        text = str(args["text"])
+        normalize = bool(args.get("normalize", True))
+        if bool(args.get("normalize_only", False)):
+            return {
+                "spoken_text": normalize_for_tts(text, lowercase=True) if normalize else text,
+                "text": text,
+                "speaker": str(args.get("speaker") or "wanita_standar"),
+            }
+        sp = pipeline.speak.synthesize_wav(
+            text,
+            speaker=args.get("speaker"),
+            normalize=normalize,
+        )
+        return {
+            "audio_base64": sp["audio_base64"],
+            "spoken_text": sp["spoken_text"],
+            "speaker": sp["speaker"],
+            "sample_rate": sp["sample_rate"],
+            "duration_s": sp["duration_s"],
+        }
+    if name == "nusastack_dialect_normalize":
+        return _run_dialect_normalize(pipeline, args)
     raise KeyError(f"Unknown MCP tool: {name}")
 
 
@@ -402,6 +473,14 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _send_bytes(self, status: int, data: bytes, content_type: str) -> None:
+            self.send_response(status)
+            self._send_cors_headers()
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
 
         def _read_raw_body(self) -> bytes:
             length = int(self.headers.get("Content-Length", "0"))
@@ -446,6 +525,12 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                     return
 
                 body = self._read_json()
+                if path == "/v1/audio/speech":
+                    self._handle_audio_speech(body)
+                    return
+                if path == "/v1/dialect/normalize":
+                    self._send_json(HTTPStatus.OK, _run_dialect_normalize(pipeline, body))
+                    return
                 if path == "/v1/guard":
                     res = pipeline.guard.inspect(str(body["text"]), redact=bool(body.get("redact", True)))
                     self._send_json(HTTPStatus.OK, res)
@@ -489,6 +574,10 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                         answer=body.get("answer"),
                         audio=audio_arg,
                         use_agent=bool(body.get("use_agent", False)),
+                        normalize_dialect=bool(body.get("normalize_dialect", False)),
+                        dialect_hint=body.get("dialect_hint"),
+                        synthesize_speech=bool(body.get("synthesize_speech", False)),
+                        tts_speaker=str(body.get("tts_speaker") or "wanita_standar"),
                         tools=body.get("tools"),
                         top_k=int(body.get("top_k", 3)),
                         embed_dim=body.get("dim"),
@@ -510,6 +599,36 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                 self._send_json(HTTPStatus.NOT_IMPLEMENTED, {"error": str(exc)})
             except Exception as exc:
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+
+        def _handle_audio_speech(self, body: dict[str, Any]) -> None:
+            raw_input = body.get("input") or body.get("text")
+            if not raw_input or not str(raw_input).strip():
+                raise ValueError("Missing non-empty `input` text for /v1/audio/speech")
+
+            text = str(raw_input)
+            speaker = body.get("voice") or body.get("speaker") or "wanita_standar"
+            normalize = bool(body.get("normalize", True))
+            response_format = str(body.get("response_format", "wav")).strip().lower()
+
+            if bool(body.get("normalize_only", False)):
+                spoken = normalize_for_tts(text, lowercase=True) if normalize else text
+                self._send_json(HTTPStatus.OK, {"text": text, "spoken_text": spoken, "speaker": str(speaker)})
+                return
+
+            sp = pipeline.speak.synthesize_wav(text, speaker=str(speaker), normalize=normalize)
+            if response_format == "json":
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "audio_base64": sp["audio_base64"],
+                        "spoken_text": sp["spoken_text"],
+                        "speaker": sp["speaker"],
+                        "sample_rate": sp["sample_rate"],
+                        "duration_s": sp["duration_s"],
+                    },
+                )
+                return
+            self._send_bytes(HTTPStatus.OK, sp["wav_bytes"], "audio/wav")
 
         def _handle_audio_transcription(self) -> None:
             ctype = self.headers.get("Content-Type", "")

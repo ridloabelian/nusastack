@@ -1,4 +1,4 @@
-/* NusaStack v2.0 — Unified Lazy-WASM Browser Pipeline (Doc + Voice + Guard + RAG + Agent + Verif) */
+/* NusaStack v2.1 — Unified Lazy-WASM Browser Pipeline (9-Model Ecosystem) */
 (function () {
   "use strict";
 
@@ -27,6 +27,15 @@
       decoder: { file: "onnx/decoder_model_quantized.onnx", sha256: "f8bd17bdfe2582059bdc8064160ac8fe43c32e5a2e69651452bfd62710f790b3", label: "NusaVoice Decoder ONNX" },
       tok: { file: "tokenizer.json", sha256: "7b469ff15eb7816315aa45eec391f5943d639b9d73d110f5c003df5192fd54e3", label: "NusaVoice Tokenizer" },
       cfg: { file: "voice_config.json", sha256: "23cbc78cb90b94233f73b1f9678271dbcf6f0613a0c5a877f5ed558595113ddb", label: "NusaVoice Config" },
+    },
+    speak: {
+      repo: "https://huggingface.co/ridloabelian/nusaspeak-speecht5-id/resolve/main/",
+      encoder: { file: "onnx/speecht5_encoder.onnx", sha256: "5846a33158638cb5866e212af62684d1417dceb98cb330a4c4602e3a6ac1f33e", label: "NusaSpeak Encoder ONNX" },
+      decoder: { file: "onnx/speecht5_decoder.onnx", sha256: "6b326cc1cfc2b8c259c3260c98b737341e6243ff651d4b323639fcbf15630357", label: "NusaSpeak Decoder ONNX" },
+      vocoder: { file: "onnx/speecht5_postnet_vocoder.onnx", sha256: "5797cb80779368f2a9a623eb0456792d2851b432f215f0fac2b6048db2d628f4", label: "NusaSpeak Postnet+HiFiGAN ONNX" },
+      presets: { file: "speaker_presets.npz", sha256: "4e75f63b04fcbdb115cdbe9f72c499a0164f0015bcd051c79a97a5802b182c97", label: "NusaSpeak Speaker Presets" },
+      cfg: { file: "nusaspeak_config.json", sha256: "a662ebcc6e23d662a83ab087bb326aa0b424b54e37a4308ee78712f493519b5d", label: "NusaSpeak Config" },
+      vocab: { file: "char_vocab.json", sha256: "ddb1a7a826188566b7eb19fac5bc903fe334b11812b60cfd8be2fc99344b5059", label: "NusaSpeak Char Vocab" },
     },
   };
 
@@ -897,7 +906,7 @@
           $("stage3-badge").textContent = "NO ANSWER";
           $("stage3-output").textContent = "Masukkan jawaban kandidat untuk diaudit NusaVerif.";
         }
-        setStatus(`Full Cascade v2.0 selesai dalam ${(performance.now() - tStart).toFixed(0)} ms.`, "ready");
+        setStatus(`Full Cascade v2.1 selesai dalam ${(performance.now() - tStart).toFixed(0)} ms.`, "ready");
       } else if (mode === "retrieve") {
         const t1 = performance.now();
         const hits = await runRetrieve(query, docs, dim);

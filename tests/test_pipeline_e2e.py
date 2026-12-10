@@ -1,4 +1,4 @@
-"""End-to-end integration and unit tests for NusaStack v2.0 SDK, OpenAI/REST API, Voice, Agent, and MCP server."""
+"""End-to-end integration and unit tests for NusaStack v2.1 SDK, OpenAI/MCP Server, Voice ASR/TTS, Dialects, and Agent."""
 
 from __future__ import annotations
 
@@ -26,14 +26,22 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from nusastack import (  # noqa: E402
+    MODEL_SPECS,
+    NUSADIALEK_VARIETIES,
     AgentConfig,
+    DialectConfig,
+    IndonesianTTSNormalizer,
     NusaAgentClient,
     NusaCorpusIndex,
+    NusaDialekAdapter,
+    NusaSpeakTTS,
     NusaStackPipeline,
     NusaVoiceASR,
+    SpeakConfig,
     VoiceConfig,
     __version__,
     compute_log_mel,
+    normalize_for_tts,
     normalize_indonesian_currency,
     parse_tool_calls,
 )
@@ -225,9 +233,241 @@ def _start_mock_openai_backend(reply_content: str) -> tuple[ThreadingHTTPServer,
     return srv, f"http://127.0.0.1:{srv.server_address[1]}/v1/chat/completions"
 
 
+class _FakeSpeakEncoder:
+    def run(self, output_names: list[str], feeds: dict[str, Any]) -> list[np.ndarray]:
+        seq_len = int(feeds["input_ids"].shape[1])
+        return [np.zeros((6, 2, 1, 12, seq_len, 64), dtype=np.float32)]
+
+
+class _FakeSpeakDecoder:
+    def run(self, output_names: list[str], feeds: dict[str, Any]) -> list[np.ndarray]:
+        step = int(feeds["step_idx"][0])
+        past = feeds["past_self_kv"]
+        new_past = np.zeros((6, 2, 1, 12, past.shape[4] + 1, 64), dtype=np.float32)
+        mel = np.zeros((1, 2, 80), dtype=np.float32)
+        stop = np.asarray([0.9 if step >= 3 else 0.0], dtype=np.float32)
+        return [mel, stop, new_past]
+
+
+class _FakeSpeakVocoder:
+    def run(self, output_names: list[str], feeds: dict[str, Any]) -> list[np.ndarray]:
+        frames = int(feeds["mel_outputs_before_postnet"].shape[1])
+        n_samples = max(1600, frames * 256)
+        t = np.arange(n_samples, dtype=np.float32) / 16000.0
+        wav = (0.12 * np.sin(2.0 * np.pi * 220.0 * t)).astype(np.float32)
+        return [wav]
+
+
+def _write_fake_speak_dir(base_dir: Path) -> Path:
+    cfg = {
+        "encoder_onnx": "speecht5_encoder.onnx",
+        "decoder_onnx": "speecht5_decoder.onnx",
+        "vocoder_onnx": "speecht5_postnet_vocoder.onnx",
+        "decoder_layers": 6,
+        "decoder_attention_heads": 12,
+        "head_dim": 64,
+        "prenet_units": 256,
+        "prenet_layers": 2,
+    }
+    (base_dir / "nusaspeak_config.json").write_text(json.dumps(cfg), encoding="utf-8")
+    vocab = {"<unk>": 3, "</s>": 2, "\u2581": 4}
+    for idx, ch in enumerate("abcdefghijklmnopqrstuvwxyz,.-?!':;0123456789", start=5):
+        vocab[ch] = idx
+    (base_dir / "char_vocab.json").write_text(json.dumps(vocab), encoding="utf-8")
+    rng = np.random.default_rng(7)
+    presets = {
+        name: rng.normal(size=(512,)).astype(np.float32)
+        for name in ("wanita_standar", "pria_standar", "cs_ramah", "narator_edukasi")
+    }
+    np.savez(str(base_dir / "speaker_presets.npz"), **presets)
+    onnx_dir = base_dir / "onnx"
+    onnx_dir.mkdir(parents=True, exist_ok=True)
+    for fn in ("speecht5_encoder.onnx", "speecht5_decoder.onnx", "speecht5_postnet_vocoder.onnx"):
+        (onnx_dir / fn).write_bytes(b"fake-speak-onnx")
+    return base_dir
+
+
+def _build_fake_speak_tts(speak_dir: Path) -> NusaSpeakTTS:
+    enc = _FakeSpeakEncoder()
+    dec = _FakeSpeakDecoder()
+    voc = _FakeSpeakVocoder()
+
+    def _fake_session(onnx_path: Path, **_: Any) -> Any:
+        if "encoder" in onnx_path.name:
+            return enc
+        if "decoder" in onnx_path.name:
+            return dec
+        return voc
+
+    with patch("nusastack.speak.make_ort_session", side_effect=_fake_session):
+        return NusaSpeakTTS(SpeakConfig(model_dir=speak_dir, verify_hashes=False))
+
+
 class TestNusaStackV2Unit(unittest.TestCase):
-    def test_version_2_0_0(self) -> None:
-        self.assertEqual(__version__, "2.0.0")
+    def test_version_2_1_0(self) -> None:
+        self.assertEqual(__version__, "2.1.0")
+
+    def test_registry_9_models_sha256_pins(self) -> None:
+        expected_roles = {"doc", "voice", "speak", "guard", "dialect", "embed", "agent", "edu", "verif"}
+        self.assertEqual(set(MODEL_SPECS.keys()), expected_roles)
+        for role in ("guard", "embed", "verif", "voice", "speak"):
+            self.assertTrue(MODEL_SPECS[role]["files"], f"Missing pinned files for {role}")
+            for sha in MODEL_SPECS[role]["files"].values():
+                self.assertEqual(len(sha), 64)
+        for role in ("agent", "edu", "dialect"):
+            self.assertIn("gguf_files", MODEL_SPECS[role])
+            for sha in MODEL_SPECS[role]["gguf_files"].values():
+                self.assertEqual(len(sha), 64)
+
+    def test_speak_normalizer_and_mock_onnx_tts(self) -> None:
+        norm = IndonesianTTSNormalizer()
+        out = norm.normalize(
+            "Tagihan QRIS sebesar Rp1.250.000,50 (PPN 11%) jatuh tempo 17/08/2025 pukul 14.30 WIB. "
+            "Hubungi +6281234567890 atau cek Pasal 27 ayat (1) Bab IV untuk peserta BPJS dan KTP."
+        )
+        lower = out.lower()
+        self.assertIn("kris", lower)
+        self.assertIn("satu juta dua ratus lima puluh ribu koma lima puluh rupiah", lower)
+        self.assertIn("sebelas persen", lower)
+        self.assertIn("tujuh belas agustus dua ribu dua puluh lima", lower)
+        self.assertIn("waktu indonesia barat", lower)
+        self.assertIn("plus enam dua", lower)
+        self.assertIn("pasal dua puluh tujuh ayat satu", lower)
+        self.assertIn("bab empat", lower)
+        self.assertIn("be pe je es", lower)
+        self.assertIn("ka te pe", lower)
+        self.assertIn("waktu indonesia tengah", normalize_for_tts("10.00 WITA", lowercase=True))
+        self.assertIn("waktu indonesia timur", normalize_for_tts("12.00 WIT", lowercase=True))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = _write_fake_speak_dir(Path(tmp))
+            tts = _build_fake_speak_tts(sdir)
+            self.assertEqual(tts.speaker_names, ["cs_ramah", "narator_edukasi", "pria_standar", "wanita_standar"])
+            sp = tts.synthesize_wav("Tarif QRIS Rp500.000 sebesar 0%.", speaker="alloy")
+            self.assertEqual(sp["speaker"], "wanita_standar")
+            self.assertEqual(sp["sample_rate"], 16000)
+            self.assertEqual(sp["wav_bytes"][:4], b"RIFF")
+            self.assertEqual(sp["wav_bytes"][8:12], b"WAVE")
+            self.assertIn("kris", sp["spoken_text"])
+
+    def test_dialect_adapter_fallback_and_http_mock(self) -> None:
+        self.assertEqual(len(NUSADIALEK_VARIETIES), 8)
+        adapter = NusaDialekAdapter(DialectConfig(mode="fallback"))
+        su = adapter.normalize_query("Punten kang, sabaraha tarif QRIS kanggo UMKM?")
+        self.assertEqual(su["dialect"], "sunda")
+        self.assertEqual(su["register"], "lemes")
+        self.assertEqual(su["intent"], "umkm_payment_confirmation")
+        self.assertIn("berapa", su["normalized_id"].lower())
+
+        jv = adapter.normalize_query("Mas, regane ongkir piro neng Surabaya?")
+        self.assertEqual(jv["dialect"], "jawa")
+        self.assertEqual(jv["register"], "ngoko")
+
+        mock_json = json.dumps(
+            {
+                "normalized_id": "Permisi, berapa tarif QRIS untuk usaha mikro?",
+                "dialect": "sunda",
+                "register": "lemes",
+                "intent": "umkm_payment_confirmation",
+                "entities": {"payment_method": "QRIS"},
+            }
+        )
+        srv, url = _start_mock_openai_backend(mock_json)
+        try:
+            http_adapter = NusaDialekAdapter(DialectConfig(endpoint_url=url, mode="http"))
+            res = http_adapter.normalize_query("Punten kang, sabaraha tarif QRIS?")
+            self.assertEqual(res["backend"], "http")
+            self.assertEqual(res["dialect"], "sunda")
+            self.assertEqual(res["entities"]["payment_method"], "QRIS")
+            self.assertIn("QRIS", res["rag_query"])
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_v21_http_rest_speech_dialect_and_9_mcp_tools(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = _write_fake_speak_dir(Path(tmp))
+            pipe = NusaStackPipeline(
+                speak_dir=sdir,
+                agent_mode="fallback",
+                dialect_mode="fallback",
+                verify_hashes=False,
+                lazy=True,
+            )
+            pipe._speak = _build_fake_speak_tts(sdir)
+            server, _ = start_server(pipe, host="127.0.0.1", port=0, background=True)
+            port = server.server_address[1]
+            base = f"http://127.0.0.1:{port}"
+            try:
+                with urllib.request.urlopen(f"{base}/health", timeout=10) as r:
+                    health = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(health["version"], "2.1.0")
+                self.assertEqual(len(health["tools"]), 9)
+                self.assertIn("nusastack_speak", health["tools"])
+                self.assertIn("nusastack_dialect_normalize", health["tools"])
+
+                with urllib.request.urlopen(f"{base}/v1/models", timeout=10) as r:
+                    models = json.loads(r.read().decode("utf-8"))
+                mids = [m["id"] for m in models["data"]]
+                self.assertEqual(
+                    mids,
+                    ["nusastack-rag", "nusaagent-4b", "nusaedu-8b", "nusadialek-4b", "nusavoice-small-id", "nusaspeak-id"],
+                )
+
+                # POST /v1/audio/speech (WAV bytes)
+                sp_req = urllib.request.Request(
+                    f"{base}/v1/audio/speech",
+                    data=json.dumps({"model": "nusaspeak-id", "input": "Tarif QRIS Rp500.000", "voice": "nova"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(sp_req, timeout=15) as r:
+                    self.assertEqual(r.headers.get("Content-Type"), "audio/wav")
+                    wav_data = r.read()
+                self.assertEqual(wav_data[:4], b"RIFF")
+
+                # POST /v1/dialect/normalize
+                dl_req = urllib.request.Request(
+                    f"{base}/v1/dialect/normalize",
+                    data=json.dumps({"text": "Punten, sabaraha PPN 11%?"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(dl_req, timeout=15) as r:
+                    dl_res = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(dl_res["dialect"], "sunda")
+                self.assertEqual(dl_res["backend"], "fallback")
+
+                # MCP tools/list + tools/call for new tools
+                for tool_name, t_args in [
+                    ("nusastack_speak", {"text": "PPN 11% mulai 17/08/2025", "speaker": "wanita_standar"}),
+                    ("nusastack_dialect_normalize", {"text": "Tabe', siaga tarif QRIS?"}),
+                ]:
+                    m_req = urllib.request.Request(
+                        f"{base}/mcp",
+                        data=json.dumps(
+                            {
+                                "jsonrpc": "2.0",
+                                "id": 101,
+                                "method": "tools/call",
+                                "params": {"name": tool_name, "arguments": t_args},
+                            }
+                        ).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(m_req, timeout=15) as r:
+                        m_res = json.loads(r.read().decode("utf-8"))
+                    self.assertFalse(m_res["result"]["isError"])
+                    inner = json.loads(m_res["result"]["content"][0]["text"])
+                    if tool_name == "nusastack_speak":
+                        self.assertIn("sebelas persen", inner["spoken_text"])
+                        self.assertEqual(base64.b64decode(inner["audio_base64"])[:4], b"RIFF")
+                    else:
+                        self.assertEqual(inner["dialect"], "bugis_makassar")
+            finally:
+                server.shutdown()
+                server.server_close()
 
     def test_voice_wav_decode_resample_and_log_mel(self) -> None:
         # Test 8 kHz PCM16 -> 16 kHz resampling via pure numpy.interp
@@ -403,9 +643,9 @@ class TestNusaStackEndToEnd(unittest.TestCase):
             with urllib.request.urlopen(f"{base}/health", timeout=10) as resp:
                 health = json.loads(resp.read().decode("utf-8"))
             self.assertEqual(health["status"], "ok")
-            self.assertEqual(health["version"], "2.0.0")
+            self.assertEqual(health["version"], "2.1.0")
             self.assertIn("nusastack_pipeline", health["tools"])
-            self.assertEqual(len(health["tools"]), 7)
+            self.assertEqual(len(health["tools"]), 9)
 
             def post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
                 req = urllib.request.Request(
@@ -431,14 +671,16 @@ class TestNusaStackEndToEnd(unittest.TestCase):
 
             mcp_init = post("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
             self.assertEqual(mcp_init["result"]["serverInfo"]["name"], "nusastack")
-            self.assertEqual(mcp_init["result"]["serverInfo"]["version"], "2.0.0")
+            self.assertEqual(mcp_init["result"]["serverInfo"]["version"], "2.1.0")
 
             mcp_list = post("/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
             tool_names = [t["name"] for t in mcp_list["result"]["tools"]]
-            self.assertEqual(len(tool_names), 7)
+            self.assertEqual(len(tool_names), 9)
             self.assertIn("nusastack_verify", tool_names)
             self.assertIn("nusastack_transcribe", tool_names)
             self.assertIn("nusastack_agent_chat", tool_names)
+            self.assertIn("nusastack_speak", tool_names)
+            self.assertIn("nusastack_dialect_normalize", tool_names)
 
             mcp_call = post(
                 "/mcp",
@@ -481,7 +723,10 @@ class TestNusaStackEndToEnd(unittest.TestCase):
                 models = json.loads(resp.read().decode("utf-8"))
             self.assertEqual(models["object"], "list")
             model_ids = [m["id"] for m in models["data"]]
-            self.assertEqual(model_ids, ["nusastack-rag", "nusaagent-4b", "nusavoice-small-id"])
+            self.assertEqual(
+                model_ids,
+                ["nusastack-rag", "nusaagent-4b", "nusaedu-8b", "nusadialek-4b", "nusavoice-small-id", "nusaspeak-id"],
+            )
 
             # 2. POST /v1/chat/completions (faithful RAG + audit)
             chat_req = urllib.request.Request(
@@ -604,6 +849,29 @@ class TestNusaStackEndToEnd(unittest.TestCase):
         self.assertIn("QRIS", out["text"])
         guarded = self.pipeline.guard.inspect(out["text"], redact=True)
         self.assertFalse(guarded["blocked"])
+
+    def test_10_pipeline_dialect_and_speech_cascade(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = _write_fake_speak_dir(Path(tmp))
+            orig_speak = self.pipeline._speak
+            self.pipeline._speak = _build_fake_speak_tts(sdir)
+            self.pipeline._dialect = NusaDialekAdapter(DialectConfig(mode="fallback"))
+            try:
+                res = self.pipeline.run(
+                    query="Punten kang, sabaraha tarif MDR QRIS di luhur Rp500.000?",
+                    corpus=SAMPLE_CORPUS,
+                    use_agent=True,
+                    normalize_dialect=True,
+                    synthesize_speech=True,
+                    top_k=1,
+                )
+                self.assertEqual(res["dialect"]["dialect"], "sunda")
+                self.assertEqual(res["retrieved"][0]["id"], "doc-qris-bi")
+                self.assertIsNotNone(res["speech"])
+                self.assertEqual(res["speech"]["speaker"], "wanita_standar")
+                self.assertEqual(base64.b64decode(res["speech"]["audio_base64"])[:4], b"RIFF")
+            finally:
+                self.pipeline._speak = orig_speak
 
 
 if __name__ == "__main__":

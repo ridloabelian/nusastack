@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: nusastack:2.0.0
+    image: nusastack:2.1.0
     container_name: nusastack-api
     ports:
       - "8765:8765"

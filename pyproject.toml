@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nusastack"
-version = "2.0.0"
-description = "Zero-PyTorch Indonesian Sovereign AI SDK, OpenAI/MCP Server, Voice ASR, and Agentic RAG (NusaDoc, NusaVoice, TamengNusa, NusaRAG, NusaAgent, NusaVerif)"
+version = "2.1.0"
+description = "Zero-PyTorch Indonesian Sovereign AI SDK, OpenAI/MCP Server (9 Tools), Voice ASR/TTS, Regional Dialects, Edu Reasoning & Agentic RAG"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"

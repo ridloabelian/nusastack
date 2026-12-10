@@ -1,15 +1,19 @@
-"""Command-line interface for NusaStack v2.2 SDK and local HTTP/MCP server."""
+"""Command-line interface for NusaStack v2.3 SDK, Quickstart Wizard, Diagnostics & HTTP/MCP Server."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
+from ._version import __version__
 from .pipeline import NusaStackPipeline
 from .server import start_server
 from .speak import normalize_for_tts
+from .specialists import SPECIALIST_DOMAINS
+from .wizard import INIT_PRESETS, PRESET_SPECS, format_doctor_report, run_doctor, scaffold_project
 
 
 def _add_model_args(parser: argparse.ArgumentParser) -> None:
@@ -67,9 +71,57 @@ def _print_json(data: Any) -> None:
     print(json.dumps(data, indent=2, ensure_ascii=False))
 
 
+def _resolve_init_options(args: argparse.Namespace) -> tuple[str, Path]:
+    preset = args.preset
+    out_dir_arg = args.out_dir
+    interactive = (not args.non_interactive) and sys.stdin.isatty()
+
+    if interactive and preset is None:
+        print("Select a NusaStack starter preset:")
+        for idx, name in enumerate(INIT_PRESETS, start=1):
+            print(f"  [{idx}] {name} — {PRESET_SPECS[name]['title']}")
+        try:
+            choice = input("Preset [umkm]: ").strip().lower()
+        except EOFError:
+            choice = ""
+        if choice.isdigit() and 1 <= int(choice) <= len(INIT_PRESETS):
+            preset = INIT_PRESETS[int(choice) - 1]
+        elif choice in INIT_PRESETS:
+            preset = choice
+        else:
+            preset = "umkm"
+    elif preset is None:
+        preset = "umkm"
+
+    if interactive and out_dir_arg is None:
+        default_dir = f"./nusastack-{preset}"
+        try:
+            entered = input(f"Output directory [{default_dir}]: ").strip()
+        except EOFError:
+            entered = ""
+        out_dir_arg = entered or default_dir
+    elif out_dir_arg is None:
+        out_dir_arg = f"./nusastack-{preset}"
+
+    return preset, Path(out_dir_arg)
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="nusastack", description="NusaStack v2.2 Indonesian Sovereign AI CLI")
+    parser = argparse.ArgumentParser(
+        prog="nusastack",
+        description=f"NusaStack v{__version__} Indonesian Sovereign AI CLI (14-Model Ecosystem)",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_init = sub.add_parser("init", help="Scaffold a ready-to-run NusaStack starter project")
+    p_init.add_argument("--preset", default=None, choices=list(INIT_PRESETS), help="Starter project preset")
+    p_init.add_argument("--out-dir", default=None, help="Target directory for scaffolded project")
+    p_init.add_argument("--non-interactive", action="store_true", help="Do not prompt for interactive input")
+    p_init.add_argument("--json", action="store_true", help="Print JSON output")
+
+    p_doc = sub.add_parser("doctor", help="Check Python, onnxruntime, registry SHA-256s, HF cache & Ollama")
+    p_doc.add_argument("--json", action="store_true", help="Print JSON diagnostics")
+    p_doc.add_argument("--ollama-timeout", type=float, default=1.5, help="Optional Ollama HTTP check timeout (seconds)")
 
     p_guard = sub.add_parser("guard", help="Run threat & UU-PDP PII inspection")
     _add_model_args(p_guard)
@@ -115,10 +167,13 @@ def main(argv: list[str] | None = None) -> int:
     p_rt.add_argument("--dialect-hint", default=None)
     p_rt.add_argument("--has-sql-schema", action="store_true")
 
-    p_cs = sub.add_parser("consult", help="Consult NusaHukum/NusaMed/NusaFin/NusaEdu/NusaDialek with built-in safety guards")
+    p_cs = sub.add_parser(
+        "consult",
+        help="Consult NusaHukum/NusaMed/NusaFin/NusaCode/NusaAgri/NusaEdu/NusaDialek with built-in safety guards",
+    )
     _add_model_args(p_cs)
     p_cs.add_argument("--query", required=True)
-    p_cs.add_argument("--domain", default="auto", choices=["auto", "general", "edu", "hukum", "med", "fin", "dialect"])
+    p_cs.add_argument("--domain", default="auto", choices=["auto", *SPECIALIST_DOMAINS])
     p_cs.add_argument("--context", default=None)
     p_cs.add_argument("--sql-schema", default=None)
     p_cs.add_argument("--sql-seed", default=None)
@@ -150,8 +205,29 @@ def main(argv: list[str] | None = None) -> int:
     _add_model_args(p_srv)
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8765)
+    p_srv.add_argument("--ui-dir", default=None, help="Optional static UI directory served at GET /")
 
     args = parser.parse_args(argv)
+    if args.command == "init":
+        preset, out_dir = _resolve_init_options(args)
+        res = scaffold_project(preset, out_dir)
+        if args.json:
+            _print_json(res)
+        else:
+            print(f"Scaffolded NusaStack '{res['preset']}' project in {res['out_dir']}")
+            for fpath in res["files"]:
+                print(f"  - {fpath}")
+            print("Next steps: cd " + res["out_dir"] + " && python3 demo_app.py")
+        return 0
+
+    if args.command == "doctor":
+        report = run_doctor(ollama_timeout=args.ollama_timeout)
+        if args.json:
+            _print_json(report)
+        else:
+            print(format_doctor_report(report))
+        return 0 if report["ok"] else 1
+
     if args.command == "speak" and args.normalize_only:
         _print_json({"text": args.text, "spoken_text": normalize_for_tts(args.text, lowercase=True)})
         return 0
@@ -236,8 +312,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
     elif args.command == "serve":
-        print(f"Serving NusaStack v2.2 REST + OpenAI + MCP at http://{args.host}:{args.port} (/health, /v1/*, /mcp)")
-        start_server(pipe, host=args.host, port=args.port, background=False)
+        print(f"Serving NusaStack v{__version__} REST + OpenAI + MCP at http://{args.host}:{args.port} (/health, /v1/*, /mcp)")
+        start_server(pipe, host=args.host, port=args.port, background=False, ui_dir=args.ui_dir)
     return 0
 
 

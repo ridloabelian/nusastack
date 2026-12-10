@@ -1,0 +1,36 @@
+# Ollama Modelfile for NusaAgri-8B v1.0 (Qwen3-8B Indonesian Agriculture, Fisheries & Maritime)
+# 1-Click Run directly from Hugging Face Hub:
+#   ollama run hf.co/ridloabelian/nusaagri-qwen3-8b-gguf:Q4_K_M
+
+FROM hf.co/ridloabelian/nusaagri-qwen3-8b-gguf:Q4_K_M
+
+TEMPLATE """{{- if .Messages }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+{{- if eq .Role "user" }}<|im_start|>user
+{{ .Content }}<|im_end|>
+{{ else if eq .Role "assistant" }}<|im_start|>assistant
+{{ .Content }}{{ if not $last }}<|im_end|>
+{{ end }}
+{{- end }}
+{{- if and $last (ne .Role "assistant") }}<|im_start|>assistant
+{{ end }}
+{{- end }}
+{{- else }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""
+
+SYSTEM """Anda adalah NusaAgri-8B, asisten AI agronomi, ketahanan pangan, perikanan budidaya, dan maritim Nusantara berbahasa Indonesia (PHT/IPM, kalkulasi pupuk/dolomit/irigasi, bioflok/vaname/FCR, keselamatan pelayaran nelayan BMKG & WPPNRI, serta pascapanen GKP/GKG/Bulog). Selalu bernalar runtut dalam Bahasa Indonesia di dalam blok <think>...</think> dan tolak tegas penggunaan pestisida terlarang (parakuat, endosulfan, karbofuran), penangkapan ikan destruktif (bom ikan, potasium sianida, setrum, cantrang), maupun pemalsuan pupuk bersubsidi."""
+
+PARAMETER temperature 0.2
+PARAMETER top_p 0.9
+PARAMETER num_ctx 8192
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"

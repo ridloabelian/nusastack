@@ -314,12 +314,13 @@ def _build_fake_speak_tts(speak_dir: Path) -> NusaSpeakTTS:
 
 
 class TestNusaStackV2Unit(unittest.TestCase):
-    def test_version_2_2_0(self) -> None:
-        self.assertEqual(__version__, "2.2.0")
+    def test_version_2_3(self) -> None:
+        self.assertTrue(__version__.startswith("2.3.0"), __version__)
 
-    def test_registry_12_models_sha256_pins(self) -> None:
+    def test_registry_14_models_sha256_pins(self) -> None:
         expected_roles = {
             "doc",
+            "doc_v2",
             "voice",
             "speak",
             "guard",
@@ -330,6 +331,8 @@ class TestNusaStackV2Unit(unittest.TestCase):
             "hukum",
             "med",
             "fin",
+            "code",
+            "agri",
             "verif",
         }
         self.assertEqual(set(MODEL_SPECS.keys()), expected_roles)
@@ -347,7 +350,7 @@ class TestNusaStackV2Unit(unittest.TestCase):
                 self.assertEqual(len(sha), 64)
 
     def test_specialists_router_safety_guards_and_sqlite_exec(self) -> None:
-        self.assertEqual(len(SPECIALIST_DOMAINS), 6)
+        self.assertEqual(len(SPECIALIST_DOMAINS), 8)
         self.assertEqual(set(SPECIALIST_MODEL_SPECS.keys()), set(SPECIALIST_DOMAINS))
         router = NusaVerticalRouter()
         cases = [
@@ -519,8 +522,9 @@ class TestNusaStackV2Unit(unittest.TestCase):
             try:
                 with urllib.request.urlopen(f"{base}/health", timeout=10) as r:
                     health = json.loads(r.read().decode("utf-8"))
-                self.assertEqual(health["version"], "2.2.0")
+                self.assertEqual(health["version"], __version__)
                 self.assertEqual(len(health["tools"]), 11)
+                self.assertEqual(health["models_count"], 14)
                 self.assertIn("nusastack_speak", health["tools"])
                 self.assertIn("nusastack_dialect_normalize", health["tools"])
                 self.assertIn("nusastack_route_domain", health["tools"])
@@ -538,9 +542,14 @@ class TestNusaStackV2Unit(unittest.TestCase):
                         "nusahukum-8b",
                         "nusamed-8b",
                         "nusafin-8b",
+                        "nusacode-8b",
+                        "nusaagri-8b",
                         "nusadialek-4b",
+                        "nusadoc-v3-8b",
                         "nusavoice-small-id",
                         "nusaspeak-id",
+                        "tamengnusa-guard",
+                        "nusaverif-mmbert",
                     ],
                 )
 
@@ -653,12 +662,12 @@ class TestNusaStackV2Unit(unittest.TestCase):
         self.assertIn("GAWAT_DARURAT_IGD", json.loads(buf_cs.getvalue())["answer"])
 
         dify = json.loads((ROOT_PKG / "integrations" / "dify_openapi_tool.json").read_text(encoding="utf-8"))
-        self.assertEqual(dify["info"]["version"], "2.2.0")
+        self.assertTrue(str(dify["info"]["version"]).startswith("2.3.0"))
         self.assertIn("/v1/specialists/route", dify["paths"])
         self.assertIn("/v1/specialists/consult", dify["paths"])
 
         n8n = json.loads((ROOT_PKG / "integrations" / "n8n_nusastack_workflow.json").read_text(encoding="utf-8"))
-        self.assertIn("2.2", n8n["name"])
+        self.assertIn("2.3", n8n["name"])
 
     def test_voice_wav_decode_resample_and_log_mel(self) -> None:
         # Test 8 kHz PCM16 -> 16 kHz resampling via pure numpy.interp
@@ -834,7 +843,7 @@ class TestNusaStackEndToEnd(unittest.TestCase):
             with urllib.request.urlopen(f"{base}/health", timeout=10) as resp:
                 health = json.loads(resp.read().decode("utf-8"))
             self.assertEqual(health["status"], "ok")
-            self.assertEqual(health["version"], "2.2.0")
+            self.assertEqual(health["version"], __version__)
             self.assertIn("nusastack_pipeline", health["tools"])
             self.assertEqual(len(health["tools"]), 11)
 
@@ -862,7 +871,7 @@ class TestNusaStackEndToEnd(unittest.TestCase):
 
             mcp_init = post("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
             self.assertEqual(mcp_init["result"]["serverInfo"]["name"], "nusastack")
-            self.assertEqual(mcp_init["result"]["serverInfo"]["version"], "2.2.0")
+            self.assertEqual(mcp_init["result"]["serverInfo"]["version"], __version__)
 
             mcp_list = post("/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
             tool_names = [t["name"] for t in mcp_list["result"]["tools"]]
@@ -925,9 +934,14 @@ class TestNusaStackEndToEnd(unittest.TestCase):
                     "nusahukum-8b",
                     "nusamed-8b",
                     "nusafin-8b",
+                    "nusacode-8b",
+                    "nusaagri-8b",
                     "nusadialek-4b",
+                    "nusadoc-v3-8b",
                     "nusavoice-small-id",
                     "nusaspeak-id",
+                    "tamengnusa-guard",
+                    "nusaverif-mmbert",
                 ],
             )
 

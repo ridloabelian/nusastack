@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "NusaStack v2.2 Indonesian Sovereign AI API",
-    "version": "2.2.0",
-    "description": "OpenAPI 3.1.0 Custom Tool specification for Dify covering all 12 NusaStack v2.2 roles: TamengNusa Guard, NusaDialek-4B, NusaRAG, NusaVerif, NusaSpeak TTS (/v1/audio/speech), Vertical Specialist Routing (/v1/specialists/route & /v1/specialists/consult for NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaEdu-8B), and OpenAI-compatible Chat Completions."
+    "title": "NusaStack v2.3 Indonesian Sovereign AI API",
+    "version": "2.3.0.dev0",
+    "description": "OpenAPI 3.1.0 Custom Tool specification for Dify covering all 14 NusaStack v2.3 roles: NusaDoc v3.0, NusaVoice, NusaSpeak TTS, TamengNusa Guard, NusaDialek-4B, NusaRAG, NusaVerif, and 8 Vertical Specialist Domains (/v1/specialists/route & /v1/specialists/consult for NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaCode-8B, NusaAgri-8B, NusaEdu-8B)."
   },
   "servers": [
     {
@@ -143,7 +143,7 @@
                   "model": {
                     "type": "string",
                     "default": "nusaagent-4b",
-                    "enum": ["nusaagent-4b", "nusaedu-8b", "nusahukum-8b", "nusamed-8b", "nusafin-8b", "nusadialek-4b"]
+                    "enum": ["nusaagent-4b", "nusaedu-8b", "nusahukum-8b", "nusamed-8b", "nusafin-8b", "nusacode-8b", "nusaagri-8b", "nusadialek-4b"]
                   },
                   "messages": {
                     "type": "array",
@@ -233,7 +233,7 @@
     "/v1/specialists/route": {
       "post": {
         "operationId": "nusastackSpecialistsRoute",
-        "summary": "Classify an Indonesian query across vertical specialist domains (general, edu, hukum, med, fin, dialect)",
+        "summary": "Classify an Indonesian query across 8 vertical specialist domains (general, edu, hukum, med, fin, code, agri, dialect)",
         "requestBody": {
           "required": true,
           "content": {
@@ -260,7 +260,7 @@
     "/v1/specialists/consult": {
       "post": {
         "operationId": "nusastackSpecialistsConsult",
-        "summary": "Consult NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaEdu-8B, NusaDialek-4B, or NusaAgent-4B with IGD red-flag, statutory citation & read-only SQLite guards",
+        "summary": "Consult NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaCode-8B, NusaAgri-8B, NusaEdu-8B, NusaDialek-4B, or NusaAgent-4B with IGD red-flag, statutory citation, read-only SQLite, GovTech code & Kementan/KKP agri safety guards",
         "requestBody": {
           "required": true,
           "content": {
@@ -270,7 +270,7 @@
                 "required": ["query"],
                 "properties": {
                   "query": { "type": "string" },
-                  "domain": { "type": "string", "default": "auto", "enum": ["auto", "general", "edu", "hukum", "med", "fin", "dialect"] },
+                  "domain": { "type": "string", "default": "auto", "enum": ["auto", "general", "edu", "hukum", "med", "fin", "code", "agri", "dialect"] },
                   "context": { "type": "string" },
                   "corpus": { "type": "array", "items": { "type": "string" } },
                   "sql_schema": { "type": "string" },

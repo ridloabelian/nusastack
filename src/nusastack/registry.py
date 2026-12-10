@@ -40,6 +40,14 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
         },
     },
     "doc": {
+        "repo_id": "ridloabelian/nusadoc-v3-qwen3-vl-8b-lora",
+        "base_model": "Qwen/Qwen3-VL-8B-Instruct",
+        "gguf_repo_id": "ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf",
+        "lora_files": {},
+        "gguf_files": {},
+        "files": {},
+    },
+    "doc_v2": {
         "repo_id": "ridloabelian/nusadoc-v2-qwen3-vl-4b-lora",
         "base_model": "Qwen/Qwen3-VL-4B-Instruct",
         "files": {},
@@ -175,6 +183,22 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
         },
         "files": {},
     },
+    "code": {
+        "repo_id": "ridloabelian/nusacode-qwen3-8b-lora",
+        "base_model": "Qwen/Qwen3-8B",
+        "gguf_repo_id": "ridloabelian/nusacode-qwen3-8b-gguf",
+        "lora_files": {},
+        "gguf_files": {},
+        "files": {},
+    },
+    "agri": {
+        "repo_id": "ridloabelian/nusaagri-qwen3-8b-lora",
+        "base_model": "Qwen/Qwen3-8B",
+        "gguf_repo_id": "ridloabelian/nusaagri-qwen3-8b-gguf",
+        "lora_files": {},
+        "gguf_files": {},
+        "files": {},
+    },
 }
 
 
@@ -252,8 +276,14 @@ def make_ort_session(
     """Create a quiet `onnxruntime.InferenceSession` tuned for CPU/edge inference."""
     opts = ort.SessionOptions()
     opts.log_severity_level = 3
+    if intra_threads is None:
+        env_threads = os.environ.get("NUSASTACK_ORT_THREADS", "").strip()
+        if env_threads.isdigit() and int(env_threads) > 0:
+            intra_threads = int(env_threads)
     if intra_threads is not None and intra_threads > 0:
         opts.intra_op_num_threads = intra_threads
+    if os.environ.get("NUSASTACK_ORT_MEM_ARENA", "").strip().lower() in ("0", "false", "no"):
+        opts.enable_cpu_mem_arena = False
     return ort.InferenceSession(
         str(onnx_path),
         sess_options=opts,

@@ -1,7 +1,8 @@
-"""NusaStack v2.2: Zero-PyTorch Indonesian Sovereign AI SDK, OpenAI/MCP Server, Specialists, Voice & Dialects."""
+"""NusaStack v2.3: Zero-PyTorch 14-Model Indonesian Sovereign AI SDK, OpenAI/MCP Server, Specialists, Voice & Dialects."""
 
 from __future__ import annotations
 
+from ._version import __version__
 from .agent import AgentConfig, NusaAgentClient, normalize_indonesian_currency, parse_tool_calls
 from .dialect import DialectConfig, NUSADIALEK_VARIETIES, NusaDialekAdapter, detect_dialect_and_register
 from .doc_client import DocConfig, NusaDocExtractor, SUPPORTED_DOC_GENRES
@@ -23,6 +24,8 @@ from .specialists import (
     NusaSpecialistAdvisor,
     NusaVerticalRouter,
     SpecialistConfig,
+    check_agri_safety,
+    check_code_safety,
     check_statutory_citations,
     detect_medical_red_flags,
     execute_readonly_sqlite,
@@ -30,8 +33,6 @@ from .specialists import (
 )
 from .verifier import NusaVerifier, VerifierConfig
 from .voice import NusaVoiceASR, VoiceConfig, compute_log_mel
-
-__version__ = "2.2.0"
 
 __all__ = [
     "__version__",
@@ -75,6 +76,8 @@ __all__ = [
     "detect_dialect_and_register",
     "detect_medical_red_flags",
     "check_statutory_citations",
+    "check_code_safety",
+    "check_agri_safety",
     "validate_readonly_sql",
     "execute_readonly_sqlite",
 ]

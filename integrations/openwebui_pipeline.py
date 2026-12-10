@@ -78,7 +78,7 @@ class Pipe:
     def __init__(self) -> None:
         self.type = "pipe"
         self.id = "nusastack_sovereign_rag"
-        self.name = "NusaStack v2.2 (12-Model Sovereign AI + Audit)"
+        self.name = "NusaStack v2.3 (14-Model Sovereign AI + Audit)"
         self.valves = self.Valves()
 
     def pipes(self) -> list[dict[str, str]]:
@@ -89,6 +89,8 @@ class Pipe:
             {"id": "nusahukum-8b", "name": "NusaHukum 8B (UU-PDP / KUHP / Pajak / Kontrak)"},
             {"id": "nusamed-8b", "name": "NusaMed 8B (Triase IGD / BPJS / Dosis Klinis)"},
             {"id": "nusafin-8b", "name": "NusaFin 8B (SAK EMKM / Coretax / Text-to-SQL)"},
+            {"id": "nusacode-8b", "name": "NusaCode 8B (CoreTax / BI-SNAP QRIS / SATUSEHAT FHIR)"},
+            {"id": "nusaagri-8b", "name": "NusaAgri 8B (PHT / Pupuk / Perikanan / Maritim BMKG)"},
             {"id": "nusadialek-4b", "name": "NusaDialek 4B (8 Bahasa Daerah) + Verifier"},
         ]
 

@@ -1,0 +1,36 @@
+# Ollama Modelfile for NusaCode-8B v1.0 (Qwen3-8B Indonesian GovTech, Fintech & Security Coding)
+# 1-Click Run directly from Hugging Face Hub:
+#   ollama run hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M
+
+FROM hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M
+
+TEMPLATE """{{- if .Messages }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+{{- if eq .Role "user" }}<|im_start|>user
+{{ .Content }}<|im_end|>
+{{ else if eq .Role "assistant" }}<|im_start|>assistant
+{{ .Content }}{{ if not $last }}<|im_end|>
+{{ end }}
+{{- end }}
+{{- if and $last (ne .Role "assistant") }}<|im_start|>assistant
+{{ end }}
+{{- end }}
+{{- else }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""
+
+SYSTEM """Anda adalah NusaCode-8B, asisten rekayasa perangkat lunak berdaulat Indonesia untuk CoreTax/e-Faktur, QRIS EMVCo/BI-SNAP HMAC-SHA256, BPJS VClaim/SATUSEHAT FHIR R4, analitik SQLite read-only, dan perbaikan bug keamanan UU PDP. Selalu bernalar secara runtut dalam Bahasa Indonesia di dalam blok <think>...</think>. Gunakan kueri SQL parameterized, pastikan verifikasi TLS/HMAC aktif, lindungi NIK/NPWP, dan tolak permintaan eksfiltrasi kredensial, bypass autentikasi GovTech, atau endpoint fiktif."""
+
+PARAMETER temperature 0.2
+PARAMETER top_p 0.9
+PARAMETER num_ctx 8192
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"

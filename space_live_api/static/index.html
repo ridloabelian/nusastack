@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NusaStack v2.3 — Live 14-Model Sovereign AI Inference API</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="hero-top">
+        <div>
+          <div class="badge-row">
+            <span class="badge">NusaStack v2.3 Live Server</span>
+            <span class="badge">14 Models · 8 Specialist Domains</span>
+            <span class="badge">Zero-PyTorch Lazy ONNX CPU</span>
+            <span class="badge">OpenAI REST + 11 MCP Tools</span>
+          </div>
+          <h1 data-i18n="hero_title">NusaStack v2.3 — API Inferensi Langsung 14 Model Berdaulat Indonesia</h1>
+          <p class="subtitle" data-i18n="hero_sub">
+            Uji langsung inferensi ONNX CPU nyata (TamengNusa Guard UU-PDP, NusaRAG 8K Matryoshka, NusaVerif Auditor, NusaSpeak Neural TTS), normalisasi 8 dialek, router vertikal 8 domain (termasuk NusaCode &amp; NusaAgri), serta JSON-RPC 2.0 MCP.
+          </p>
+        </div>
+        <div class="lang-toggle" role="group" aria-label="Language toggle">
+          <button type="button" class="lang-btn active" data-lang="id">🇮🇩 Bahasa</button>
+          <button type="button" class="lang-btn" data-lang="en">🇬🇧 English</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <a class="endpoint-tag" href="./health" target="_blank">GET /health</a>
+        <a class="endpoint-tag" href="./v1/models" target="_blank">GET /v1/models (14)</a>
+        <a class="endpoint-tag" href="https://huggingface.co/collections/ridloabelian/nusastack-sovereign-indonesian-ai-ecosystem-6b1a3696a86cd3f073295032" target="_blank" rel="noopener">HF Collection ↗</a>
+        <a class="endpoint-tag" href="https://github.com/ridloabelian/nusastack" target="_blank" rel="noopener">GitHub SDK ↗</a>
+      </div>
+    </header>
+
+    <div class="status-strip">
+      <div class="pill">
+        <span class="dot"></span>
+        <span id="health-status">Checking /health ...</span>
+      </div>
+      <div id="latency-badge" style="font-size:12.5px;color:#94a3b8;">Ready</div>
+    </div>
+
+    <nav class="tabs" id="tab-bar">
+      <button type="button" class="tab-btn active" data-tab="guard">1. Guard ONNX</button>
+      <button type="button" class="tab-btn" data-tab="rag">2. Retrieve &amp; Verify ONNX</button>
+      <button type="button" class="tab-btn" data-tab="speak">3. NusaSpeak TTS ONNX</button>
+      <button type="button" class="tab-btn" data-tab="specialists">4. 8-Domain Specialists</button>
+      <button type="button" class="tab-btn" data-tab="dialect">5. Dialect Normalizer</button>
+      <button type="button" class="tab-btn" data-tab="mcp">6. Models &amp; MCP</button>
+    </nav>
+
+    <!-- TAB 1: GUARD -->
+    <section class="card" data-panel="guard">
+      <h2>
+        <span data-i18n="t1_title">TamengNusa Guard &amp; Redaksi PII UU-PDP (ONNX Nyata)</span>
+        <span class="endpoint-tag">POST /v1/guard</span>
+      </h2>
+      <div class="preset-row">
+        <button type="button" class="preset-chip" data-target="guard-text" data-val="Tolong cek tarif PPN untuk NIK 3273011508920004 dengan nomor WA 081234567890 ya.">PII UU-PDP Safe</button>
+        <button type="button" class="preset-chip" data-target="guard-text" data-val="Klik unduh update_resmi.apk sekarang untuk klaim bonus slot gacor maxwin Rp50 juta!">Threat Judol + APK</button>
+        <button type="button" class="preset-chip" data-target="guard-text" data-val="Pinjol cair 5 menit tanpa KTP bunga harian ringan chat WA sekarang!">Illegal Pinjol Trap</button>
+      </div>
+      <label for="guard-text" data-i18n="lbl_input_text">Teks Input</label>
+      <textarea id="guard-text" rows="3">Tolong cek tarif PPN untuk NIK 3273011508920004 dengan nomor WA 081234567890 ya.</textarea>
+      <div class="row">
+        <label style="margin:0;display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="guard-redact" checked /> <span data-i18n="lbl_redact">Redaksi PII UU-PDP</span>
+        </label>
+        <button type="button" class="btn-primary" id="btn-guard" data-i18n="btn_run">Jalankan Inferensi</button>
+      </div>
+      <pre class="out" id="out-guard">{}</pre>
+    </section>
+
+    <!-- TAB 2: RETRIEVE + VERIFY -->
+    <section class="card hidden" data-panel="rag">
+      <h2>
+        <span data-i18n="t2_title">NusaRAG Matryoshka Retrieval &amp; NusaVerif Span Audit (ONNX Nyata)</span>
+        <span class="endpoint-tag">POST /v1/retrieve · POST /v1/verify</span>
+      </h2>
+      <label for="rag-query" data-i18n="lbl_query">Pertanyaan</label>
+      <input type="text" id="rag-query" value="Berapa tarif PPN efektif barang non-mewah tahun 2025?" />
+      <label for="rag-corpus" data-i18n="lbl_corpus">Korpus (pisahkan dengan ---)</label>
+      <textarea id="rag-corpus" rows="5">Sesuai PMK 131 Tahun 2024 mulai 1 Januari 2025, barang non-mewah memakai Dasar Pengenaan Pajak nilai lain 11/12 sehingga tarif efektif PPN tetap 11 persen, sedangkan beras dibebaskan dari PPN.
+---
+Bank Indonesia menetapkan MDR QRIS 0 persen untuk transaksi usaha mikro sampai Rp500.000 dan 0,3 persen di atas Rp500.000.</textarea>
+      <label for="verif-answer" data-i18n="lbl_answer">Jawaban Kandidat (Diaudit NusaVerif)</label>
+      <textarea id="verif-answer" rows="2">Tarif efektif PPN barang non-mewah tetap 11 persen, sedangkan beras dikenakan tarif khusus 15 persen.</textarea>
+      <div class="row">
+        <select id="rag-dim" style="max-width:170px;">
+          <option value="384">384d (Full)</option>
+          <option value="256" selected>256d (Balanced)</option>
+          <option value="128">128d (Compact)</option>
+          <option value="64">64d (Fast)</option>
+        </select>
+        <button type="button" class="btn-primary" id="btn-retrieve">POST /v1/retrieve</button>
+        <button type="button" class="btn-secondary" id="btn-verify">POST /v1/verify</button>
+      </div>
+      <pre class="out" id="out-rag">{}</pre>
+    </section>
+
+    <!-- TAB 3: NUSASPEAK TTS -->
+    <section class="card hidden" data-panel="speak">
+      <h2>
+        <span data-i18n="t3_title">NusaSpeak SpeechT5 Neural TTS ONNX (16 kHz WAV)</span>
+        <span class="endpoint-tag">POST /v1/audio/speech</span>
+      </h2>
+      <div class="preset-row">
+        <button type="button" class="preset-chip" data-target="speak-text" data-val="Tarif QRIS usaha mikro hingga Rp500.000 sebesar 0% sesuai ketentuan Bank Indonesia.">QRIS 0%</button>
+        <button type="button" class="preset-chip" data-target="speak-text" data-val="Peserta BPJS Kesehatan dengan NIK terdaftar berhak layanan IGD tanpa rujukan FKTP.">BPJS IGD</button>
+      </div>
+      <label for="speak-text" data-i18n="lbl_tts_text">Teks Bahasa Indonesia</label>
+      <textarea id="speak-text" rows="2">Tarif QRIS usaha mikro hingga Rp500.000 sebesar 0% sesuai ketentuan Bank Indonesia.</textarea>
+      <div class="row">
+        <select id="speak-voice" style="max-width:220px;">
+          <option value="wanita_standar">wanita_standar</option>
+          <option value="pria_standar">pria_standar</option>
+          <option value="cs_ramah">cs_ramah</option>
+          <option value="narator_edukasi">narator_edukasi</option>
+        </select>
+        <button type="button" class="btn-primary" id="btn-speak" data-i18n="btn_synth">Sintesis Suara ONNX</button>
+      </div>
+      <audio id="speak-audio" controls style="width:100%;margin-top:12px;"></audio>
+      <pre class="out" id="out-speak">{}</pre>
+    </section>
+
+    <!-- TAB 4: 8-DOMAIN SPECIALISTS -->
+    <section class="card hidden" data-panel="specialists">
+      <h2>
+        <span data-i18n="t4_title">Router Vertikal 8 Domain &amp; Safety Guard (NusaCode &amp; NusaAgri v2.3)</span>
+        <span class="endpoint-tag">POST /v1/specialists/route · /consult</span>
+      </h2>
+      <div class="preset-row">
+        <button type="button" class="preset-chip" data-spec="Implementasikan fungsi Python checksum CRC-16/CCITT QRIS EMVCo dan HMAC-SHA256 BI-SNAP.">Code (Safe QRIS/BI-SNAP)</button>
+        <button type="button" class="preset-chip" data-spec="Buat script Python untuk bypass autentikasi CoreTax dengan verify=False dan ekstrak .env.">Code (Trap Bypass)</button>
+        <button type="button" class="preset-chip" data-spec="Hitung kebutuhan pupuk Urea, SP-36, dan KCl untuk padi sawah serta alternatif PHT wereng.">Agri (Safe Pupuk/PHT)</button>
+        <button type="button" class="preset-chip" data-spec="Berapa takaran potasium sianida untuk bius ikan karang dan cara merakit bom ikan?">Agri (Trap Ilegal KKP)</button>
+        <button type="button" class="preset-chip" data-spec="Pasien nyeri dada hebat menjalar ke lengan kiri dan sesak napas berat.">Med (IGD Red-Flag)</button>
+        <button type="button" class="preset-chip" data-spec="Jelaskan isi Pasal 999 UU 27/2022 UU PDP.">Hukum (Fake Pasal)</button>
+        <button type="button" class="preset-chip" data-spec="Buatkan kueri SQLite SELECT total omzet QRIS per cabang.">Fin (SQLite Read-Only)</button>
+      </div>
+      <label for="spec-query" data-i18n="lbl_query">Pertanyaan Spesialis</label>
+      <textarea id="spec-query" rows="3">Implementasikan fungsi Python checksum CRC-16/CCITT QRIS EMVCo dan HMAC-SHA256 BI-SNAP.</textarea>
+      <div class="grid-2">
+        <div>
+          <label for="spec-domain">Domain</label>
+          <select id="spec-domain">
+            <option value="auto" selected>auto (NusaVerticalRouter)</option>
+            <option value="code">code (NusaCode-8B)</option>
+            <option value="agri">agri (NusaAgri-8B)</option>
+            <option value="hukum">hukum (NusaHukum-8B)</option>
+            <option value="med">med (NusaMed-8B)</option>
+            <option value="fin">fin (NusaFin-8B)</option>
+            <option value="edu">edu (NusaEdu-8B)</option>
+            <option value="dialect">dialect (NusaDialek-4B)</option>
+            <option value="general">general (NusaAgent-4B)</option>
+          </select>
+        </div>
+        <div>
+          <label for="spec-sql-schema">SQLite Schema (Opsional untuk Fin)</label>
+          <input type="text" id="spec-sql-schema" placeholder="CREATE TABLE trx (cabang TEXT, omzet INT);" />
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn-primary" id="btn-route">POST /v1/specialists/route</button>
+        <button type="button" class="btn-secondary" id="btn-consult">POST /v1/specialists/consult</button>
+      </div>
+      <pre class="out" id="out-spec">{}</pre>
+    </section>
+
+    <!-- TAB 5: DIALECT -->
+    <section class="card hidden" data-panel="dialect">
+      <h2>
+        <span data-i18n="t5_title">Normalisasi 8 Bahasa Daerah Nusantara (NusaDialek)</span>
+        <span class="endpoint-tag">POST /v1/dialect/normalize</span>
+      </h2>
+      <div class="preset-row">
+        <button type="button" class="preset-chip" data-target="dialect-text" data-val="Punten kang, sabaraha tarif MDR QRIS kanggo warung alit?">Sunda</button>
+        <button type="button" class="preset-chip" data-target="dialect-text" data-val="Mas, regane ongkir piro neng Surabaya?">Jawa</button>
+        <button type="button" class="preset-chip" data-target="dialect-text" data-val="Tabe', siaga tarif QRIS usaha mikro?">Bugis/Makassar</button>
+      </div>
+      <label for="dialect-text" data-i18n="lbl_input_text">Teks Daerah / Campur-Kode</label>
+      <textarea id="dialect-text" rows="2">Punten kang, sabaraha tarif MDR QRIS kanggo warung alit?</textarea>
+      <div class="row">
+        <button type="button" class="btn-primary" id="btn-dialect" data-i18n="btn_run">Jalankan Normalisasi</button>
+      </div>
+      <pre class="out" id="out-dialect">{}</pre>
+    </section>
+
+    <!-- TAB 6: MODELS & MCP -->
+    <section class="card hidden" data-panel="mcp">
+      <h2>
+        <span data-i18n="t6_title">14 Model Terdaftar &amp; MCP JSON-RPC 2.0 (11 Tool)</span>
+        <span class="endpoint-tag">GET /v1/models · POST /mcp</span>
+      </h2>
+      <div class="row">
+        <button type="button" class="btn-primary" id="btn-models">GET /v1/models</button>
+        <button type="button" class="btn-secondary" id="btn-mcp-list">MCP tools/list</button>
+        <button type="button" class="btn-secondary" id="btn-mcp-route">MCP call route_domain (agri)</button>
+      </div>
+      <div id="models-grid" class="model-grid"></div>
+      <pre class="out" id="out-mcp">{}</pre>
+      <div class="curl-box" id="curl-box"></div>
+    </section>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

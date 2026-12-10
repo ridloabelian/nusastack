@@ -1,4 +1,4 @@
-"""Stage 0 Document OCR & Structured Extractor client backed by NusaDoc (Qwen3-VL-4B LoRA)."""
+"""Stage 0 Document OCR & Structured Extractor client backed by NusaDoc v3.0 (Qwen3-VL-8B LoRA)."""
 
 from __future__ import annotations
 
@@ -18,16 +18,20 @@ SUPPORTED_DOC_GENRES: tuple[str, ...] = (
     "slip_gaji_pph21",
     "nota_retribusi_pemda",
     "surat_resmi_sk_disposisi",
-    "ktp_identitas",
-    "npwp_perpajakan",
     "rekening_koran_mutasi",
+    "surat_jalan_logistik",
+    "formulir_layanan_bpjs_publik",
+    "formulir_tulisan_tangan",
+    "hasil_lab_medis",
+    "grafik_infografis_bps",
 )
 
 DEFAULT_DOC_PROMPT = (
     "Ekstrak seluruh data terstruktur dari dokumen Indonesia ini ke JSON yang valid. "
-    "Sertakan doc_type (dari 9 genre dokumen Indonesia: faktur_pajak_ppn, invoice_b2b_kwitansi, "
+    "Sertakan doc_type (dari 12 genre dokumen Indonesia: faktur_pajak_ppn, invoice_b2b_kwitansi, "
     "struk_pos_umkm, slip_gaji_pph21, nota_retribusi_pemda, surat_resmi_sk_disposisi, "
-    "ktp_identitas, npwp_perpajakan, atau rekening_koran_mutasi), issuer, doc_number, date, "
+    "rekening_koran_mutasi, surat_jalan_logistik, formulir_layanan_bpjs_publik, "
+    "formulir_tulisan_tangan, hasil_lab_medis, atau grafik_infografis_bps), issuer, doc_number, date, "
     "line_items (bila ada), totals/amounts, dan summary_markdown."
 )
 
@@ -37,8 +41,8 @@ class DocConfig:
     """Configuration for `NusaDocExtractor`."""
 
     model_dir: str | Path | None = None
-    base_model: str = "Qwen/Qwen3-VL-4B-Instruct"
-    adapter_repo: str = "ridloabelian/nusadoc-v2-qwen3-vl-4b-lora"
+    base_model: str = "Qwen/Qwen3-VL-8B-Instruct"
+    adapter_repo: str = "ridloabelian/nusadoc-v3-qwen3-vl-8b-lora"
     endpoint_url: str | None = None
     max_new_tokens: int = 1024
     device: str = "auto"

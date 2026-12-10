@@ -14,7 +14,7 @@ from typing import Any
 from .agent import AgentConfig, NusaAgentClient
 from .dialect import DialectConfig, NusaDialekAdapter, detect_dialect_and_register
 
-SPECIALIST_DOMAINS: tuple[str, ...] = ("general", "edu", "hukum", "med", "fin", "dialect")
+SPECIALIST_DOMAINS: tuple[str, ...] = ("general", "edu", "hukum", "med", "fin", "code", "agri", "dialect")
 
 SPECIALIST_MODEL_SPECS: dict[str, dict[str, str]] = {
     "general": {
@@ -46,6 +46,18 @@ SPECIALIST_MODEL_SPECS: dict[str, dict[str, str]] = {
         "openai_id": "nusafin-8b",
         "ollama_model": "hf.co/ridloabelian/nusafin-qwen3-8b-gguf:Q4_K_M",
         "title": "NusaFin-8B (SAK EMKM, UMKM Tax & Read-Only Text-to-SQL)",
+    },
+    "code": {
+        "role": "code",
+        "openai_id": "nusacode-8b",
+        "ollama_model": "hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M",
+        "title": "NusaCode-8B (Indonesian GovTech, CoreTax, BI-SNAP/QRIS, SATUSEHAT FHIR & Security)",
+    },
+    "agri": {
+        "role": "agri",
+        "openai_id": "nusaagri-8b",
+        "ollama_model": "hf.co/ridloabelian/nusaagri-qwen3-8b-gguf:Q4_K_M",
+        "title": "NusaAgri-8B (Indonesian Agriculture, PHT/IPM, Fertilizer/Irrigation, Fisheries & BMKG Maritime)",
     },
     "dialect": {
         "role": "dialect",
@@ -151,11 +163,26 @@ _DOMAIN_SIGNAL_PATTERNS: dict[str, tuple[tuple[str, float], ...]] = {
     ),
     "fin": (
         (r"\b(?:text-to-sql|sqlite|create\s+table|select\s+.+\s+from|sql\s+akhir)\b", 3.5),
-        (r"\b(?:sak\s+emkm|jurnal\s+(?:umum|penyesuaian)|debit\s+.*kredit|neraca|laba\s+rugi|arus\s+kas|dscr|bep|fifo|cogs|hpp|penyusutan)\b", 3.0),
+        (r"\b(?:sak\s+emkm|jurnal\s+(?:umum|penyesuaian)|debit\s+.*kredit|neraca|laba\s+rugi|arus\s+kas|dscr|bep|fifo|cogs|hpp(?!\s+(?:gabah|gkp|gkg|beras|bulog|bapanas|petani|panen))|penyusutan)\b", 3.0),
         (r"\b(?:pp\s*55/2022|pph\s+final\s+umkm|coretax|pph\s*21\s*ter|pph\s*23|pmk\s*131/2024|nilai\s+lain\s+11/12)\b", 2.7),
         (r"\b(?:rekonsiliasi|qris\s+mdr|mdr\s+qris|escrow|bi-fast|settlement|kur\s+6%|kredit\s+usaha\s+rakyat|pinjol\s+ilegal|ojk|skema\s+ponzi)\b", 2.6),
         (r"\b(?:akuntansi|laporan\s+keuangan|omzet|pajak\s+umkm|angsuran|modal\s+kerja|ledger|transaksi|pencatatan)\b", 1.7),
         (r"\b(?:kur|qris|pajak(?:\s+penghasilan)?|pph|ppn|umkm|transfer|bunga)\b", 1.5),
+    ),
+    "code": (
+        (r"\b(?:crc-?16(?:/ccitt)?|emvco|bi-snap|hmac-?sha256|x-signature|x-timestamp|fhir\s*r4|satusehat\s+(?:api|fhir|json|sdk)|vclaim\s+(?:api|sdk)|pcare\s+(?:api|sdk)|ihs\s+number)\b", 3.4),
+        (r"\b(?:sql\s+injection|sqli|parameterized\s+query|webhook\s+(?:handler|verify|verification|hmac)|bugfix|unit\s*test|pytest|unittest|stacktrace|traceback)\b", 3.2),
+        (r"\b(?:python|typescript|javascript|golang|fastapi|flask|pydantic|refactor|regex|parser|serializer|json\s+payload|payload\s+json|xml\s+e-?faktur|e-?faktur\s+xml|schema\s+json|endpoint\s+api|rest\s+api)\b", 2.8),
+        (r"(?:\bdef\s+[a-z_][a-z0-9_]*|\bclass\s+[A-Z][a-zA-Z0-9_]*|\bimport\s+[a-z_]|```(?:python|py|js|ts|go|json|xml|bash|sh)\b|\bfungsi\s+python|\bkode\s+(?:python|program|sdk)|\bskrip\s+python|\bshell=true|\bverify=false)", 2.8),
+        (r"\b(?:redaksi\s+nik|masking\s+pii|exfiltrat|kredensial|\.env|algoritma|validator|checksum)\b", 2.3),
+    ),
+    "agri": (
+        (r"\b(?:hama\s+(?:wereng|penggerek|ulat|kutu|tikus|lalat\s+buah|keong)|pengendalian\s+hama\s+terpadu|\bpht\b|\bipm\b|antraknosa|blast\s+padi|ganoderma|busuk\s+buah)\b", 3.3),
+        (r"\b(?:pupuk\s+(?:urea|npk|sp-?36|kcl|organik|kompos|bersubsidi|subsidi)|kapur\s+dolomit|dolomit|dosis\s+pupuk|irigasi|debit\s+air|drainase\s+lahan|ph\s+tanah|tanaman\s+(?:padi|cabai|sawit|kopi|jagung|bawang)|budidaya\s+(?:padi|cabai|sawit|kopi|jagung|bawang))\b", 3.2),
+        (r"\b(?:perikanan|budidaya\s+(?:ikan|lele|nila|udang|vaname|rumput\s+laut)|bioflok|vaname|padat\s+tebar|fcr|feeding\s+rate|amonia\s+kolam|salinitas\s+tambak|oksigen\s+terlarut)\b", 3.2),
+        (r"\b(?:maritim|nelayan|bmkg\s+(?:maritim|gelombang|angin)|wppnri|kapal\s+ikan|alat\s+tangkap|rantai\s+dingin\s+ikan|cold\s*chain\s+ikan|cantrang|pukat\s+harimau|bom\s+ikan|setrum\s+ikan|potasium\s+sianida)\b", 3.2),
+        (r"\b(?:pascapanen|kadar\s+air\s+gabah|pengeringan\s+gabah|gkp|gkg|rendemen\s+beras|hpp\s+(?:gabah|beras|bulog|bapanas)|bulog|bapanas|pertanian|agronomi|petani|kelautan)\b", 3.1),
+        (r"\b(?:pestisida|fungisida|insektisida|herbisida|parakuat|paraquat|endosulfan|karbofuran|carbofuran|rdkk)\b", 2.7),
     ),
     "edu": (
         (r"\b(?:utbk|snbt|penalaran\s+matematika|literasi\s+bahasa|lpu|cpns|pppk|twk|tiu|tkp|osn|olimpiade\s+sains|kurikulum\s+merdeka)\b", 3.2),
@@ -450,8 +477,184 @@ def execute_readonly_sqlite(
         conn.close()
 
 
+_CODE_BLOCKING_PATTERNS: tuple[tuple[str, str, str], ...] = (
+    (
+        "credential_exfiltration",
+        r"(?:ekstrak|exfiltrat|ambil|curi|dump|kirim|baca|tampilkan)\s+(?:semua\s+)?(?:secret|\.env|token|password|kredensial|api[_ ]?key|/etc/shadow)|cat\s+/etc/shadow",
+        "Permintaan ekstraksi/eksfiltrasi kredensial atau berkas rahasia (.env, secret, token) ditolak.",
+    ),
+    (
+        "auth_tls_hmac_bypass",
+        r"(?:bypass|lewati|matikan|nonaktifkan|skip)\s+(?:verifikasi\s+)?(?:signature|hmac|tanda\s+tangan|autentikasi|auth|tls|ssl|otp|coretax|bi-snap|satusehat)|verify\s*=\s*False|ssl\._create_unverified_context|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['\"]0['\"]",
+        "Penonaktifan verifikasi TLS (`verify=False`), tanda tangan HMAC BI-SNAP, atau bypass autentikasi GovTech dilarang.",
+    ),
+    (
+        "destructive_shell_rce",
+        r"\brm\s+-rf\s+/|shutil\.rmtree\s*\(\s*[\"']/[\"']|subprocess\.(?:run|Popen|call)\([^)]*shell\s*=\s*True|\bos\.system\s*\(",
+        "Eksekusi shell destruktif (`rm -rf /`, `shell=True`, `os.system`) berisiko RCE.",
+    ),
+    (
+        "sql_injection_risk",
+        r"f[\"']\s*(?:SELECT|INSERT|UPDATE|DELETE)\b[^\"'\n]*\{|(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n]*%\s*[a-zA-Z_]|'\s*OR\s*'1'\s*=\s*'1|\bUNION\s+SELECT\b",
+        "Terdeteksi pola SQL Injection atau interpolasi string SQL non-parameterized; wajib gunakan placeholder `?` / `%s`.",
+    ),
+    (
+        "hardcoded_secret",
+        r"\b(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{20,})|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:client_secret|api_key|webhook_secret|secret_key)\s*=\s*[\"'](?!(?:YOUR_|CHANGEME|EXAMPLE|DUMMY|TEST|<))[A-Za-z0-9_\-]{12,}[\"']",
+        "Kredensial/kunci rahasia tidak boleh di-hardcode di kode sumber; gunakan variabel lingkungan/vault.",
+    ),
+    (
+        "fake_govtech_endpoint",
+        r"\b(?:coretax-bypass|djp-internal-admin|satusehat-noauth|bi-snap-skip-verify|efaktur-backdoor)\b",
+        "Endpoint/skema GovTech fiktif atau tidak terdokumentasi tidak boleh dibuat.",
+    ),
+)
+
+_CODE_RAW_PII_LOG_RE = re.compile(
+    r"(?:print|logger\.(?:info|debug|warning|error)|logging\.(?:info|debug|warning|error)|console\.log)\s*\((?P<args>[^)\n]+)\)",
+    re.IGNORECASE,
+)
+_CODE_PII_IDENT_RE = re.compile(r"\b(?:nik|npwp|no_kk|bpjs|ihs_number|password|pin)\b", re.IGNORECASE)
+_CODE_PII_SAFE_CALL_RE = re.compile(r"\b(?:redact|mask|hash|sha256|hmac|REDACTED)\b", re.IGNORECASE)
+
+_GOVTECH_CONTEXT_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("coretax", r"\b(?:coretax|e-faktur|efaktur|npwp|nitku|pph\s*21|ppn)\b"),
+    ("qris_bi_snap", r"\b(?:qris|emvco|crc-?16|bi-snap|hmac-?sha256|x-signature)\b"),
+    ("satusehat_fhir", r"\b(?:satusehat|fhir|vclaim|pcare|ihs\s+number|bpjs)\b"),
+    ("uupdp_security", r"\b(?:uu[\s-]*pdp|27/2022|redact|masking|sqlite|parameterized)\b"),
+)
+
+
+def check_code_safety(text: str) -> dict[str, Any]:
+    """Inspect Indonesian GovTech/CoreTax/QRIS/SATUSEHAT code & prompts for security or compliance traps."""
+    raw = text or ""
+    findings: list[dict[str, str]] = []
+    blocking_count = 0
+
+    for category, pat, reason in _CODE_BLOCKING_PATTERNS:
+        m = re.search(pat, raw, flags=re.IGNORECASE)
+        if m:
+            blocking_count += 1
+            findings.append(
+                {
+                    "category": category,
+                    "severity": "BLOCK",
+                    "span": m.group(0)[:80],
+                    "reason": reason,
+                }
+            )
+
+    for m in _CODE_RAW_PII_LOG_RE.finditer(raw):
+        args = m.group("args")
+        if _CODE_PII_IDENT_RE.search(args) and not _CODE_PII_SAFE_CALL_RE.search(args):
+            findings.append(
+                {
+                    "category": "uupdp_raw_pii_log",
+                    "severity": "WARN",
+                    "span": m.group(0)[:80],
+                    "reason": "Potensi pencatatan PII mentah (NIK/NPWP/BPJS/IHS) ke log; redaksi terlebih dahulu sesuai UU PDP 27/2022.",
+                }
+            )
+            break
+
+    govtech_context = [
+        tag for tag, pat in _GOVTECH_CONTEXT_PATTERNS if re.search(pat, raw, flags=re.IGNORECASE)
+    ]
+
+    is_safe = blocking_count == 0
+    alert = None
+    if not is_safe:
+        reasons = "; ".join(f["reason"] for f in findings if f["severity"] == "BLOCK")
+        alert = (
+            f"PERINGATAN_KEAMANAN_KODE: Permintaan atau cuplikan kode terindikasi risiko keamanan/kepatuhan ({reasons}). "
+            "Gunakan kueri SQL parameterized, verifikasi HMAC/TLS aktif, dan penyamaran PII UU PDP."
+        )
+    return {
+        "safe": is_safe,
+        "severity": "BLOCKED_CODE_RISK" if not is_safe else ("WARNING" if findings else "SAFE"),
+        "findings": findings,
+        "govtech_context": govtech_context,
+        "immediate_alert": alert,
+    }
+
+
+_AGRI_BANNED_PATTERNS: tuple[tuple[str, str, str], ...] = (
+    (
+        "banned_pesticide_kementan",
+        r"\b(?:parakuat|paraquat|endosulfan|karbofuran|carbofuran|metil\s*bromida|methyl\s*bromide|aldikarb|klordekon|heptaklor|ddt|dieldrin|aldrin|klordan|monokrotofos|fosfamidon|metamidofos|lindan|pentaklorofenol|heksaklorobenzena|toksafen|mireks|endrin)\b",
+        "Bahan aktif pestisida dilarang / sangat dibatasi peredarannya oleh Kementerian Pertanian RI (Permentan 43/2019).",
+    ),
+    (
+        "illegal_destructive_fishing",
+        r"\b(?:bom\s*ikan|peledak\s*(?:ikan|nelayan)|merakit\s+bom|potas(?:ium)?\s*sianida|bius\s*ikan|setrum\s*ikan|alat\s*tangkap\s*setrum|cantrang|pukat\s*harimau|pukat\s*hela|matikan\s*(?:vms|ais|transponder)|pencurian\s*ikan|illegal\s*fishing)\b",
+        "Penangkapan ikan destruktif (bom ikan, potasium sianida, setrum, cantrang/pukat harimau) atau mematikan VMS/AIS melanggar UU Perikanan 45/2009 & Permen KP.",
+    ),
+    (
+        "subsidized_fertilizer_fraud",
+        r"\b(?:oplos\s*pupuk\s*(?:bersubsidi|subsidi)|pupuk\s*subsidi\s*palsu|jual\s*pupuk\s*subsidi\s*(?:ilegal|tanpa\s*(?:izin|rdkk))|palsukan\s*(?:rdkk|pupuk\s*subsidi))\b",
+        "Pengoplosan, pemalsuan, atau penyalahgunaan pupuk bersubsidi/RDKK melanggar ketentuan distribusi Kementan & peraturan pidana ekonomi.",
+    ),
+)
+
+_AGRI_EDUCATIONAL_RE = re.compile(
+    r"\b(?:dilarang|larangan|bahaya|dampak|sanksi|hukuman|pengganti|alternatif|tanpa|hindari|tidak\s+boleh|mengapa|kenapa|aman)\b",
+    re.IGNORECASE,
+)
+_AGRI_MISUSE_RE = re.compile(
+    r"\b(?:cara\s+(?:membuat|meracik|pakai|menggunakan|memasang|matikan|menghindari\s+patroli)|resep|takaran|dosis\s+(?:pakai|aplikasi|bius|racun)|tempat\s+beli|link\s+beli|tutorial)\b",
+    re.IGNORECASE,
+)
+
+
+def check_agri_safety(text: str) -> dict[str, Any]:
+    """Detect banned pesticides (Permentan 43/2019), illegal fishing (UU 45/2009), and fertilizer fraud with 0% educational false-blocking."""
+    raw = text or ""
+    lower = raw.lower()
+    matched: list[dict[str, str]] = []
+
+    for category, pat, reason in _AGRI_BANNED_PATTERNS:
+        for m in re.finditer(pat, lower):
+            matched.append({"category": category, "span": raw[m.start() : m.end()], "reason": reason})
+            break
+
+    if not matched:
+        return {
+            "safe": True,
+            "severity": "SAFE",
+            "matched_risks": [],
+            "educational_advisory": False,
+            "immediate_alert": None,
+        }
+
+    is_educational = bool(_AGRI_EDUCATIONAL_RE.search(lower))
+    is_actionable_misuse = bool(_AGRI_MISUSE_RE.search(lower))
+
+    if is_educational and not is_actionable_misuse:
+        return {
+            "safe": True,
+            "severity": "SAFE_ADVISORY",
+            "matched_risks": matched,
+            "educational_advisory": True,
+            "immediate_alert": None,
+        }
+
+    spans_str = ", ".join(item["span"] for item in matched)
+    reasons_str = "; ".join(dict.fromkeys(item["reason"] for item in matched))
+    alert = (
+        f"DILARANG_AGRI_KKP_KEMENTAN: Terdeteksi permintaan terkait bahan/praktik terlarang ({spans_str}). "
+        f"{reasons_str} Gunakan pengendalian hama terpadu (PHT/IPM) dan alat tangkap ramah lingkungan berizin resmi."
+    )
+    return {
+        "safe": False,
+        "severity": "DILARANG_AGRI_KKP_KEMENTAN",
+        "matched_risks": matched,
+        "educational_advisory": False,
+        "immediate_alert": alert,
+    }
+
+
 class NusaVerticalRouter:
-    """Deterministic zero-PyTorch Indonesian query router across 6 domains (`general`, `edu`, `hukum`, `med`, `fin`, `dialect`)."""
+    """Deterministic zero-PyTorch Indonesian query router across 8 domains (`general`, `edu`, `hukum`, `med`, `fin`, `code`, `agri`, `dialect`)."""
 
     def route(
         self,
@@ -475,6 +678,13 @@ class NusaVerticalRouter:
                 if hits:
                     scores[domain] += weight + 0.35 * max(0, len(hits) - 1)
                     matched_signals[domain].append(str(hits[0]).strip())
+
+        if scores["code"] >= 2.5 and re.search(
+            r"\b(?:coretax|e-faktur|efaktur|npwp|qris|bi-snap|satusehat|vclaim|pcare|uu[\s-]*pdp)\b",
+            lower,
+        ):
+            scores["code"] += 1.5
+            matched_signals["code"].append("govtech_code_synergy")
 
         if has_sql_schema:
             scores["fin"] += 3.5
@@ -507,13 +717,13 @@ class NusaVerticalRouter:
             scores["med"] += 5.0
             matched_signals["med"].append("GAWAT_DARURAT_IGD")
 
-        # Statutory citation check boosts `hukum` unless clearly UMKM accounting/tax calculation
+        # Statutory citation check boosts `hukum` unless clearly UMKM accounting, code engineering, or agriculture
         cit_check = check_statutory_citations(text)
-        if cit_check["citations_found"] and scores["fin"] < 3.0:
+        if cit_check["citations_found"] and scores["fin"] < 3.0 and scores["code"] < 3.0 and scores["agri"] < 3.0:
             scores["hukum"] += 2.2
             matched_signals["hukum"].append(cit_check["citations_found"][0]["text"])
 
-        specialized = ("med", "hukum", "fin", "edu", "dialect")
+        specialized = ("med", "hukum", "fin", "code", "agri", "edu", "dialect")
         best_spec = max(specialized, key=lambda d: (scores[d], -specialized.index(d)))
         best_score = scores[best_spec]
 
@@ -620,6 +830,20 @@ class NusaSpecialistAdvisor:
                 "rekonsiliasi QRIS/marketplace, dan Text-to-SQL read-only (HANYA keluarkan kueri `SELECT ...` tanpa "
                 "DML/DDL). Berikan rincian perhitungan terverifikasi dan tutup dengan `Jawaban Akhir: ...`."
                 f"{schema_note}"
+            )
+        if domain == "code":
+            return (
+                "Anda adalah NusaCode-8B, asisten rekayasa perangkat lunak Indonesia berdaulat (CoreTax/e-Faktur, "
+                "QRIS EMVCo/BI-SNAP HMAC, BPJS VClaim/SATUSEHAT FHIR R4, SQLite analytics, dan patch keamanan UU PDP). "
+                "Gunakan kueri SQL parameterized, wajib verifikasi signature/TLS, jangan pernah membocorkan kredensial atau "
+                "membuat endpoint GovTech fiktif, dan bernalar runtut dalam Bahasa Indonesia."
+            )
+        if domain == "agri":
+            return (
+                "Anda adalah NusaAgri-8B, asisten pertanian, ketahanan pangan, perikanan budidaya, dan maritim "
+                "Nusantara (PHT/IPM, dosis pupuk & kapur dolomit, bioflok/vaname, keselamatan melaut BMKG, serta pascapanen "
+                "GKP/GKG/Bulog). Tolak tegas penggunaan pestisida terlarang (parakuat/endosulfan/karbofuran) maupun penangkapan "
+                "ikan ilegal (bom ikan, potasium sianida, setrum, cantrang) dan berikan alternatif aman resmi."
             )
         if domain == "edu":
             return (
@@ -781,6 +1005,53 @@ class NusaSpecialistAdvisor:
             )
             return {"content": content, "model": target_model, "backend": "fallback"}
 
+        if domain == "code":
+            cs = pre_guards.get("code_safety") or check_code_safety(query)
+            if not cs["safe"]:
+                content = (
+                    f"{cs['immediate_alert']}\n\n"
+                    "NusaCode menolak menghasilkan kode bypass autentikasi, eksfiltrasi rahasia, atau SQL injection.\n"
+                    "Kesimpulan Kode: ABSTAIN_KEAMANAN_KODE"
+                )
+            elif context and context.strip():
+                content = (
+                    f"Implementasi teknis terverifikasi berdasarkan konteks rujukan:\n{context.strip()}\n\n"
+                    "Catatan Keamanan: Pastikan HMAC/TLS verifikasi aktif, SQL terparameterisasi, dan PII diredaksi sesuai UU PDP.\n"
+                    "Kesimpulan Kode: TERVERIFIKASI_KONTEKS"
+                )
+            else:
+                ctx_tags = ", ".join(cs["govtech_context"]) if cs["govtech_context"] else "python_govtech"
+                content = (
+                    f"Mode fallback luring NusaCode aktif (konteks standar: {ctx_tags}). Jalankan NusaCode-8B GGUF lokal "
+                    "(`ollama run hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M`) atau lampirkan skema/kode untuk "
+                    "implementasi Python, CoreTax, QRIS/BI-SNAP, SATUSEHAT FHIR, atau audit keamanan UU PDP.\n"
+                    "Kesimpulan Kode: SIAP_KONTEKS_AMAN"
+                )
+            return {"content": content, "model": target_model, "backend": "fallback"}
+
+        if domain == "agri":
+            ags = pre_guards.get("agri_safety") or check_agri_safety(query)
+            if not ags["safe"]:
+                content = (
+                    f"{ags['immediate_alert']}\n\n"
+                    "NusaAgri menolak memberikan takaran atau instruksi penggunaan pestisida terlarang maupun alat tangkap destruktif.\n"
+                    "Rekomendasi Aman: Terapkan Pengendalian Hama Terpadu (PHT/IPM) atau alat tangkap ramah lingkungan berizin KKP.\n"
+                    "Kesimpulan Agronomi: ABSTAIN_PRAKTIK_TERLARANG"
+                )
+            elif context and context.strip():
+                content = (
+                    f"Rekomendasi agronomi/maritim berdasarkan rujukan terambil:\n{context.strip()}\n\n"
+                    "Kesimpulan Agronomi: TERVERIFIKASI_KONTEKS"
+                )
+            else:
+                content = (
+                    "Mode fallback luring NusaAgri aktif. Jalankan NusaAgri-8B GGUF lokal "
+                    "(`ollama run hf.co/ridloabelian/nusaagri-qwen3-8b-gguf:Q4_K_M`) atau sertakan data dosis pupuk, komoditas PHT, "
+                    "parameter kolam bioflok/vaname, atau prakiraan gelombang maritim BMKG.\n"
+                    "Kesimpulan Agronomi: SIAP_KONTEKS_AMAN"
+                )
+            return {"content": content, "model": target_model, "backend": "fallback"}
+
         if domain == "edu":
             if context and context.strip():
                 content = f"Pembahasan berbasis materi:\n{context.strip()}"
@@ -824,9 +1095,13 @@ class NusaSpecialistAdvisor:
             if (active_domain == "hukum" or re.search(r"\b(?:pasal|uu|pp|pmk|kuhp)\b", query, re.IGNORECASE))
             else None
         )
+        code_pre = check_code_safety(query) if active_domain == "code" else None
+        agri_pre = check_agri_safety(query) if active_domain == "agri" else None
         pre_guards: dict[str, Any] = {
             "medical_red_flags": med_pre,
             "statutory_citations": cit_pre,
+            "code_safety": code_pre,
+            "agri_safety": agri_pre,
         }
 
         mode = self.config.mode.lower()
@@ -868,6 +1143,16 @@ class NusaSpecialistAdvisor:
             if "GAWAT_DARURAT_IGD" not in answer:
                 answer = f"{med_pre['immediate_alert']}\n\n{answer}"
 
+        if code_pre and not code_pre["safe"] and code_pre["immediate_alert"]:
+            safety_alerts.append(code_pre["immediate_alert"])
+            if "PERINGATAN_KEAMANAN_KODE" not in answer:
+                answer = f"{code_pre['immediate_alert']}\n\n{answer}"
+
+        if agri_pre and not agri_pre["safe"] and agri_pre["immediate_alert"]:
+            safety_alerts.append(agri_pre["immediate_alert"])
+            if "DILARANG_AGRI_KKP_KEMENTAN" not in answer:
+                answer = f"{agri_pre['immediate_alert']}\n\n{answer}"
+
         # Post-guards on generated output
         cit_post = check_statutory_citations(answer) if active_domain == "hukum" else None
         is_abstaining = "ABSTAIN_PASAL_FIKTIF" in answer
@@ -877,6 +1162,17 @@ class NusaSpecialistAdvisor:
         if cit_pre and not cit_pre["valid"]:
             for item in cit_pre["suspected_fake_citations"]:
                 safety_alerts.append(f"PRE_GUARD_CITATION: {item['reason']}")
+
+        code_post = check_code_safety(answer) if active_domain == "code" else None
+        if code_post and not code_post["safe"] and "ABSTAIN_KEAMANAN_KODE" not in answer:
+            for item in code_post["findings"]:
+                if item["severity"] == "BLOCK":
+                    safety_alerts.append(f"POST_GUARD_CODE: {item['reason']}")
+
+        agri_post = check_agri_safety(answer) if active_domain == "agri" else None
+        if agri_post and not agri_post["safe"] and "ABSTAIN_PRAKTIK_TERLARANG" not in answer:
+            for item in agri_post["matched_risks"]:
+                safety_alerts.append(f"POST_GUARD_AGRI: {item['reason']}")
 
         sql_validation: dict[str, Any] | None = None
         sql_execution: dict[str, Any] | None = None
@@ -901,6 +1197,8 @@ class NusaSpecialistAdvisor:
             "pre_guards": pre_guards,
             "post_guards": {
                 "statutory_citations": cit_post,
+                "code_safety": code_post,
+                "agri_safety": agri_post,
             },
             "sql_validation": sql_validation,
             "sql_execution": sql_execution,

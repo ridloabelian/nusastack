@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: nusastack:2.2.0
+    image: ghcr.io/ridloabelian/nusastack:latest
     container_name: nusastack-api
     ports:
       - "8765:8765"

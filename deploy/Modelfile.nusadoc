@@ -1,0 +1,9 @@
+# Ollama Modelfile for NusaDoc v3.0 (Qwen3-VL-8B Indonesian 12-Genre Multimodal OCR)
+# 1-Click Run directly from Hugging Face Hub:
+#   ollama run hf.co/ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf:Q4_K_M
+
+FROM hf.co/ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf:Q4_K_M
+
+PARAMETER temperature 0.1
+PARAMETER top_p 0.9
+PARAMETER num_ctx 8192

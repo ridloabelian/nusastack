@@ -1,4 +1,4 @@
-"""Zero-dependency stdlib OpenAI-compatible HTTP REST + MCP JSON-RPC 2.0 server for NusaStack v2.2."""
+"""Zero-dependency stdlib OpenAI-compatible HTTP REST + MCP JSON-RPC 2.0 server for NusaStack v2.3."""
 
 from __future__ import annotations
 
@@ -11,13 +11,17 @@ from email import policy
 from email.parser import BytesParser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 
+from ._version import __version__
+from .doc_client import SUPPORTED_DOC_GENRES
 from .pipeline import NusaStackPipeline
 from .speak import normalize_for_tts
+from .specialists import SPECIALIST_DOMAINS
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
-SERVER_VERSION = "2.2.0"
+SERVER_VERSION = __version__
 
 OPENAI_MODELS: list[dict[str, Any]] = [
     {"id": "nusastack-rag", "object": "model", "created": 1735689600, "owned_by": "nusastack"},
@@ -26,10 +30,22 @@ OPENAI_MODELS: list[dict[str, Any]] = [
     {"id": "nusahukum-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusamed-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusafin-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusacode-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusaagri-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusadialek-4b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusadoc-v3-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusavoice-small-id", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusaspeak-id", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "tamengnusa-guard", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusaverif-mmbert", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
 ]
+
+_UI_STATIC_ASSETS: dict[str, tuple[str, str]] = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+}
 
 MCP_TOOLS: list[dict[str, Any]] = [
     {
@@ -92,12 +108,12 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "nusastack_doc_extract",
-        "description": "Extract structured JSON fields from an Indonesian document image path using NusaDoc v2 (Qwen3-VL-4B LoRA).",
+        "description": "Extract structured JSON fields from an Indonesian document image path using NusaDoc v3.0 (Qwen3-VL-8B LoRA, 12 genres).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "image_path": {"type": "string"},
-                "doc_type": {"type": "string"},
+                "doc_type": {"type": "string", "enum": list(SUPPORTED_DOC_GENRES)},
                 "prompt": {"type": "string"},
             },
             "required": ["image_path"],
@@ -164,7 +180,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "nusastack_route_domain",
-        "description": "Classify an Indonesian query across vertical specialist domains (general, edu, hukum, med, fin, dialect) and select the target NusaStack model.",
+        "description": "Classify an Indonesian query across all 8 vertical specialist domains (general, edu, hukum, med, fin, code, agri, dialect) and select the target NusaStack model.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -177,12 +193,12 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "nusastack_specialist_consult",
-        "description": "Consult vertical Indonesian specialists (NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaEdu-8B, NusaDialek-4B, NusaAgent-4B) with IGD red-flag, statutory citation & read-only SQLite safety guards.",
+        "description": "Consult vertical Indonesian specialists (NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaCode-8B, NusaAgri-8B, NusaEdu-8B, NusaDialek-4B, NusaAgent-4B) with IGD red-flag, statutory citation, read-only SQLite, GovTech CoreTax/QRIS/SATUSEHAT code safety & Kementan/KKP agri safety guards.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Indonesian specialist query."},
-                "domain": {"type": "string", "enum": ["auto", "general", "edu", "hukum", "med", "fin", "dialect"], "default": "auto"},
+                "domain": {"type": "string", "enum": ["auto", *SPECIALIST_DOMAINS], "default": "auto"},
                 "context": {"type": "string"},
                 "corpus": {"type": "array", "items": {"type": ["string", "object"]}},
                 "sql_schema": {"type": "string"},
@@ -552,7 +568,12 @@ def _dispatch_mcp_tool(pipeline: NusaStackPipeline, name: str, args: dict[str, A
     raise KeyError(f"Unknown MCP tool: {name}")
 
 
-def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
+def _make_handler(
+    pipeline: NusaStackPipeline,
+    ui_dir: Path | None = None,
+) -> type[BaseHTTPRequestHandler]:
+    resolved_ui = Path(ui_dir).resolve() if ui_dir is not None else None
+
     class NusaHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -616,6 +637,8 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                         "status": "ok",
                         "service": "nusastack",
                         "version": SERVER_VERSION,
+                        "models_count": len(OPENAI_MODELS),
+                        "specialist_domains": list(SPECIALIST_DOMAINS),
                         "tools": [t["name"] for t in MCP_TOOLS],
                     },
                 )
@@ -623,6 +646,12 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
             if path == "/v1/models":
                 self._send_json(HTTPStatus.OK, {"object": "list", "data": OPENAI_MODELS})
                 return
+            if resolved_ui is not None and path in _UI_STATIC_ASSETS:
+                filename, ctype = _UI_STATIC_ASSETS[path]
+                target = resolved_ui / filename
+                if target.is_file():
+                    self._send_bytes(HTTPStatus.OK, target.read_bytes(), ctype)
+                    return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown GET path: {self.path}"})
 
         def do_POST(self) -> None:
@@ -853,9 +882,11 @@ def start_server(
     host: str = "127.0.0.1",
     port: int = 8765,
     background: bool = False,
+    ui_dir: str | Path | None = None,
 ) -> tuple[ThreadingHTTPServer, threading.Thread | None]:
     """Start the NusaStack OpenAI-compatible REST + MCP HTTP server."""
-    server = _ReusableThreadingHTTPServer((host, port), _make_handler(pipeline))
+    ui_path = Path(ui_dir) if ui_dir is not None else None
+    server = _ReusableThreadingHTTPServer((host, port), _make_handler(pipeline, ui_dir=ui_path))
     if background:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

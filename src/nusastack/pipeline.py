@@ -1,8 +1,9 @@
-"""Unified NusaStack v2.2 sovereign AI orchestration pipeline (12-Model Ecosystem)."""
+"""Unified NusaStack v2.3 sovereign AI orchestration pipeline (14-Model Ecosystem)."""
 
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -78,59 +79,81 @@ class NusaStackPipeline:
         self._agent: NusaAgentClient | None = None
         self._dialect: NusaDialekAdapter | None = None
         self._specialists: NusaSpecialistAdvisor | None = None
+        self._init_locks: dict[str, threading.Lock] = {
+            k: threading.Lock()
+            for k in ("guard", "retriever", "verifier", "doc", "voice", "speak", "agent", "dialect", "specialists")
+        }
 
     @property
     def guard(self) -> NusaGuard:
         if self._guard is None:
-            self._guard = NusaGuard(self._guard_cfg)
+            with self._init_locks["guard"]:
+                if self._guard is None:
+                    self._guard = NusaGuard(self._guard_cfg)
         return self._guard
 
     @property
     def retriever(self) -> NusaRetriever:
         if self._retriever is None:
-            self._retriever = NusaRetriever(self._embed_cfg)
+            with self._init_locks["retriever"]:
+                if self._retriever is None:
+                    self._retriever = NusaRetriever(self._embed_cfg)
         return self._retriever
 
     @property
     def verifier(self) -> NusaVerifier:
         if self._verifier is None:
-            self._verifier = NusaVerifier(self._verif_cfg)
+            with self._init_locks["verifier"]:
+                if self._verifier is None:
+                    self._verifier = NusaVerifier(self._verif_cfg)
         return self._verifier
 
     @property
     def doc(self) -> NusaDocExtractor:
         if self._doc is None:
-            self._doc = NusaDocExtractor(self._doc_cfg)
+            with self._init_locks["doc"]:
+                if self._doc is None:
+                    self._doc = NusaDocExtractor(self._doc_cfg)
         return self._doc
 
     @property
     def voice(self) -> NusaVoiceASR:
         if self._voice is None:
-            self._voice = NusaVoiceASR(self._voice_cfg)
+            with self._init_locks["voice"]:
+                if self._voice is None:
+                    self._voice = NusaVoiceASR(self._voice_cfg)
         return self._voice
 
     @property
     def speak(self) -> NusaSpeakTTS:
         if self._speak is None:
-            self._speak = NusaSpeakTTS(self._speak_cfg)
+            with self._init_locks["speak"]:
+                if self._speak is None:
+                    self._speak = NusaSpeakTTS(self._speak_cfg)
         return self._speak
 
     @property
     def agent(self) -> NusaAgentClient:
         if self._agent is None:
-            self._agent = NusaAgentClient(self._agent_cfg)
+            with self._init_locks["agent"]:
+                if self._agent is None:
+                    self._agent = NusaAgentClient(self._agent_cfg)
         return self._agent
 
     @property
     def dialect(self) -> NusaDialekAdapter:
         if self._dialect is None:
-            self._dialect = NusaDialekAdapter(self._dialect_cfg)
+            with self._init_locks["dialect"]:
+                if self._dialect is None:
+                    self._dialect = NusaDialekAdapter(self._dialect_cfg)
         return self._dialect
 
     @property
     def specialists(self) -> NusaSpecialistAdvisor:
         if self._specialists is None:
-            self._specialists = NusaSpecialistAdvisor(self._specialist_cfg)
+            with self._init_locks["specialists"]:
+                if self._specialists is None:
+                    self._specialists = NusaSpecialistAdvisor(self._specialist_cfg)
         return self._specialists
 
     @staticmethod

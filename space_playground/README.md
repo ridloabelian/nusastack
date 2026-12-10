@@ -1,8 +1,8 @@
 ---
 title: NusaStack v2.1 Playground
-emoji: 🇮🇩
-colorFrom: red
-colorTo: indigo
+emoji: 🛡️
+colorFrom: blue
+colorTo: green
 sdk: static
 pinned: true
 license: apache-2.0

@@ -6,7 +6,7 @@ colorTo: green
 sdk: static
 pinned: true
 license: apache-2.0
-short_description: Indonesian Sovereign AI v2.2 (12-Model Cascade & Specialists)
+short_description: Indonesian Sovereign AI v2.2 (12 Models + Specialists)
 ---
 
 # NusaStack v2.2 — Unified 12-Model Indonesian Sovereign AI Playground

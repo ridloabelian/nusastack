@@ -386,7 +386,8 @@ class IndonesianTTSNormalizer:
 
     @staticmethod
     def _expand_phone_intl(m: re.Match[str]) -> str:
-        return f"plus {digits_to_indonesian(re.sub(r'\D', '', m.group(0)))}"
+        digits = re.sub(r"\D", "", m.group(0))
+        return f"plus {digits_to_indonesian(digits)}"
 
     @staticmethod
     def _expand_phone_local(m: re.Match[str]) -> str:

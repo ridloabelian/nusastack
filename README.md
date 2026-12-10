@@ -1,6 +1,7 @@
 # NusaStack v2.1 — Indonesian Sovereign AI Orchestration SDK, OpenAI/MCP Server (9 Tools) & Unified WASM
 
-[![CI](https://github.com/ridloabelian/nusastack/actions/workflows/publish-pypi.yml/badge.svg)](https://github.com/ridloabelian/nusastack/actions/workflows/publish-pypi.yml)
+[![CI](https://github.com/ridloabelian/nusastack/actions/workflows/ci.yml/badge.svg)](https://github.com/ridloabelian/nusastack/actions/workflows/ci.yml)
+[![Publish](https://github.com/ridloabelian/nusastack/actions/workflows/publish-pypi.yml/badge.svg)](https://github.com/ridloabelian/nusastack/actions/workflows/publish-pypi.yml)
 [![PyPI](https://img.shields.io/pypi/v/nusastack)](https://pypi.org/project/nusastack/)
 [![NusaStack Playground](https://img.shields.io/badge/HF%20Space-nusastack--playground-blue)](https://huggingface.co/spaces/ridloabelian/nusastack-playground)
 [![NusaBench Leaderboard](https://img.shields.io/badge/HF%20Space-nusabench--leaderboard-indigo)](https://huggingface.co/spaces/ridloabelian/nusabench-leaderboard)
@@ -51,11 +52,29 @@
 
 ---
 
+## Ekosistem 11 Repositori NusaStack (`ridloabelian/*`)
+
+| # | Repositori GitHub | Peran dalam Ekosistem | Artefak Utama |
+|---:|---|---|---|
+| 1 | [`ridloabelian/nusastack`](https://github.com/ridloabelian/nusastack) | Core SDK Python *zero-PyTorch* (`v2.1.0`), REST API & 9-Tool MCP Server | PyPI `nusastack==2.1.0` |
+| 2 | [`ridloabelian/nusastack-starter-kit`](https://github.com/ridloabelian/nusastack-starter-kit) | Quickstart Colab 5 Menit, Bot CS UMKM (WAHA/Fonnte/Telegram), Technical Report & Leaderboard | Docker + Notebook + Bot |
+| 3 | [`ridloabelian/nusadoc`](https://github.com/ridloabelian/nusadoc) | Stage 0a: Ekstraksi OCR 9 genre dokumen Indonesia + kamera 3D (`Qwen3-VL-4B` LoRA) | HF Model + `nusadoc-bench` |
+| 4 | [`ridloabelian/nusavoice`](https://github.com/ridloabelian/nusavoice) | Stage 0b: ASR Indonesia & ITN finansial/pajak (`Whisper-Small QUInt8` ONNX + WASM) | HF ONNX + `nusavoice-bench` |
+| 5 | [`ridloabelian/nusaspeak`](https://github.com/ridloabelian/nusaspeak) | Stage 0c: Neural TTS komersial-aman (`MIT SpeechT5` + `HiFi-GAN` ONNX) & Normalizer | HF ONNX + `nusaspeak-bench` |
+| 6 | [`ridloabelian/tamengnusa`](https://github.com/ridloabelian/tamengnusa) | Stage 1: Guard ancaman siber (`judol`/`APK`/`pinjol`) & reduksi PII UU-PDP (`mmBERT ONNX`) | HF ONNX + `tamengnusa-bench` |
+| 7 | [`ridloabelian/nusadialek`](https://github.com/ridloabelian/nusadialek) | Stage 1.5: 8 bahasa daerah, register santun (`Ngoko↔Krama`/`Loma↔Lemes`) & JSON campur-kode | HF LoRA/GGUF + `nusadialek-bench` |
+| 8 | [`ridloabelian/nusarag`](https://github.com/ridloabelian/nusarag) | Stage 2: Retrieval asimetris 8K Matryoshka (`mmBERT INT8` ONNX) & `0.6B` Reranker | HF ONNX + `nusarag-bench` |
+| 9 | [`ridloabelian/nusaagent`](https://github.com/ridloabelian/nusaagent) | Stage 2.5: Tool-calling enterprise 18 skema, normalisasi Rupiah, abstention & anti-injection | HF LoRA/GGUF + `nusatool-bench` |
+| 10 | [`ridloabelian/nusaedu`](https://github.com/ridloabelian/nusaedu) | Stage 2.5-Edu: Penalaran edukatif terverifikasi `sympy` (`UTBK-SNBT`, `CPNS`, `STEM`, `OSN`) | HF LoRA/GGUF + `nusaedu-bench` |
+| 11 | [`ridloabelian/nusaverif`](https://github.com/ridloabelian/nusaverif) | Stage 3: Auditor halusinasi tingkat-token 8K (`mmBERT C5` ONNX) & span groundedness judge | HF ONNX + `nusaverif-bench` |
+
+---
+
 ## Instalasi, 1-Click Ollama & Pemakaian Python SDK
 
 ```bash
-# Instalasi langsung dari PyPI:
-pip install nusastack==2.1.0
+# Instalasi langsung dari PyPI (v2.1.0):
+pip install -U nusastack  # atau pip install "nusastack>=2.1.0"
 
 # Atau jalankan 3 model GGUF standalone 1-klik via Ollama:
 ollama run hf.co/ridloabelian/nusaagent-qwen3-4b-gguf:Q4_K_M
@@ -115,3 +134,12 @@ nusastack chat --query "Berapa tarif PPN 2025?" --doc "PMK 131/2024..." --mode f
 - **Portfolio Command Center:** [`ridloabelian/ecosystem-hub`](https://huggingface.co/spaces/ridloabelian/ecosystem-hub)
 - `docker compose up -d` — menjalankan `nusastack` (`:8765`), `ollama` (`:11434`, lihat `deploy/Modelfile.*`), dan `open-webui` (`:3000`)
 - `integrations/openwebui_pipeline.py`, `integrations/n8n_nusastack_workflow.json`, `integrations/dify_openapi_tool.json`, `integrations/whatsapp_webhook_bridge.py`
+
+---
+
+## Pengujian Lokal
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src integrations tests
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -m pytest -v
+```

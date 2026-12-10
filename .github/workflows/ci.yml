@@ -1,0 +1,39 @@
+name: NusaStack CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install lightweight SDK & pytest
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest
+      - name: Compile-check SDK, integrations & tests
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m compileall -q src integrations tests
+      - name: Run unit & integration test suite
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONPATH: src
+        run: pytest -v

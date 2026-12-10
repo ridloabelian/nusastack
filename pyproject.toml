@@ -13,6 +13,16 @@ authors = [
     { name = "Ridlo Abelian", email = "4745505+ridloabelian@users.noreply.github.com" },
 ]
 keywords = ["indonesian-nlp", "onnx", "whisper", "rag", "guardrails", "hallucination-detection", "mcp", "openai-compatible"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
 dependencies = [
     "numpy>=1.24",
     "onnxruntime>=1.18",
@@ -34,6 +44,11 @@ agent = [
 
 [project.scripts]
 nusastack = "nusastack.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/ridloabelian/nusastack"
+Repository = "https://github.com/ridloabelian/nusastack"
+Issues = "https://github.com/ridloabelian/nusastack/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

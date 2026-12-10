@@ -1,7 +1,7 @@
 ---
 title: NusaStack Live API & 14-Model Inference
 emoji: 🚀
-colorFrom: emerald
+colorFrom: green
 colorTo: blue
 sdk: docker
 app_port: 7860

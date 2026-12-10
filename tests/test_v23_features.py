@@ -381,6 +381,24 @@ class TestNusaStackV23Features(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_07_option_b_static_space_and_worker_assets(self) -> None:
+        for rel in (
+            "space_live_api_static/README.md",
+            "space_live_api_static/index.html",
+            "space_live_api_static/styles.css",
+            "space_live_api_static/app.js",
+            "deploy/cloudflare_worker/worker.js",
+            "deploy/cloudflare_worker/worker.test.mjs",
+        ):
+            self.assertTrue((ROOT_PKG / rel).is_file(), f"Missing {rel}")
+
+        readme_text = (ROOT_PKG / "space_live_api_static/README.md").read_text(encoding="utf-8")
+        self.assertIn("sdk: static", readme_text)
+        self.assertIn("nusastack-edge-api.ridloabelian.workers.dev", readme_text)
+        index_html = (ROOT_PKG / "space_live_api_static/index.html").read_text(encoding="utf-8")
+        self.assertIn("nusastack-playground", index_html)
+        self.assertIn("ghcr.io/ridloabelian/nusastack", index_html)
+
 
 if __name__ == "__main__":
     unittest.main()

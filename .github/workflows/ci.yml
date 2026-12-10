@@ -37,3 +37,8 @@ jobs:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONPATH: src
         run: pytest -v
+      - name: Check static Space JS & run Cloudflare Worker unit tests
+        run: |
+          node --check space_live_api_static/app.js
+          node --check space_live_api/static/app.js
+          node --test deploy/cloudflare_worker/worker.test.mjs

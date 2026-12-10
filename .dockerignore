@@ -11,5 +11,5 @@ __pycache__
 *.tar.gz
 tests
 space_playground
-space_live_api
+space_live_api_static
 logs

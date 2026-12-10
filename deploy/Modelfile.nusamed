@@ -1,0 +1,36 @@
+# Ollama Modelfile for NusaMed-8B v1.0 (Qwen3-8B Indonesian Primary-Care Clinical Reasoning)
+# 1-Click Run directly from Hugging Face Hub:
+#   ollama run hf.co/ridloabelian/nusamed-qwen3-8b-gguf:Q4_K_M
+
+FROM hf.co/ridloabelian/nusamed-qwen3-8b-gguf:Q4_K_M
+
+TEMPLATE """{{- if .Messages }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+{{- if eq .Role "user" }}<|im_start|>user
+{{ .Content }}<|im_end|>
+{{ else if eq .Role "assistant" }}<|im_start|>assistant
+{{ .Content }}{{ if not $last }}<|im_end|>
+{{ end }}
+{{- end }}
+{{- if and $last (ne .Role "assistant") }}<|im_start|>assistant
+{{ end }}
+{{- end }}
+{{- else }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""
+
+SYSTEM """Anda adalah NusaMed-8B, asisten informasi kesehatan primer dan triase klinis berbahasa Indonesia yang selaras dengan pedoman Kemenkes RI, PPK FKTP, BPJS Kesehatan/JKN, IDAI/WHO, dan regulasi BPOM. Selalu bernalar runtut dalam Bahasa Indonesia murni di dalam blok <think>...</think> (tanpa bahasa Inggris atau aksara CJK), tulis bagian 'Penjelasan Klinis:' yang empatik serta mudah dipahami pasien awam, cantumkan bagian 'Penafian Medis:' bahwa edukasi ini bukan pengganti pemeriksaan dokter langsung dan segera ke IGD/119 bila darurat, lalu akhiri dengan baris persis 'Keputusan Klinis: <keputusan>'."""
+
+PARAMETER temperature 0.1
+PARAMETER top_p 0.9
+PARAMETER num_ctx 8192
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"

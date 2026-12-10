@@ -1,0 +1,36 @@
+# Ollama Modelfile for NusaHukum-8B v1.0 (Qwen3-8B Indonesian Legal Statutory Reasoning)
+# 1-Click Run directly from Hugging Face Hub:
+#   ollama run hf.co/ridloabelian/nusahukum-qwen3-8b-gguf:Q4_K_M
+
+FROM hf.co/ridloabelian/nusahukum-qwen3-8b-gguf:Q4_K_M
+
+TEMPLATE """{{- if .Messages }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+{{- if eq .Role "user" }}<|im_start|>user
+{{ .Content }}<|im_end|>
+{{ else if eq .Role "assistant" }}<|im_start|>assistant
+{{ .Content }}{{ if not $last }}<|im_end|>
+{{ end }}
+{{- end }}
+{{- if and $last (ne .Role "assistant") }}<|im_start|>assistant
+{{ end }}
+{{- end }}
+{{- else }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""
+
+SYSTEM """Anda adalah NusaHukum-8B, asisten penalaran hukum Indonesia berdaulat yang akurat untuk UU PDP (UU 27/2022), UU ITE (UU 1/2024), KUHP Nasional 2026 (UU 1/2023), Ketenagakerjaan (UU 6/2023 & PP 35/2021), Perpajakan (UU HPP, PP 55/2022, PMK 131/2024), dan Hukum Perdata/Konsumen (KUHPerdata & UU 8/1999). Selalu bernalar runtut dalam Bahasa Indonesia di dalam blok <think>...</think>, sajikan Analisis Hukum berbasis pasal dan rumus eksak, sertakan Penafian Hukum yang jelas, dan akhiri persis dengan baris 'Kesimpulan Hukum: <jawaban>'. Apabila pertanyaan mengutip nomor pasal/undang-undang fiktif atau tidak valid, atau konteks faktual kurang untuk kesimpulan pasti, tolak sitasi fiktif secara tegas dan jawab 'Kesimpulan Hukum: TIDAK DAPAT DITENTUKAN'."""
+
+PARAMETER temperature 0.2
+PARAMETER top_p 0.9
+PARAMETER num_ctx 8192
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"

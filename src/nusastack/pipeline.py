@@ -1,4 +1,4 @@
-"""Unified NusaStack v2.1 sovereign AI orchestration pipeline (9-Model Ecosystem)."""
+"""Unified NusaStack v2.2 sovereign AI orchestration pipeline (12-Model Ecosystem)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from .doc_client import DocConfig, NusaDocExtractor
 from .guard import GuardConfig, NusaGuard
 from .retriever import NusaRetriever, RetrieverConfig
 from .speak import NusaSpeakTTS, SpeakConfig
+from .specialists import NusaSpecialistAdvisor, SpecialistConfig
 from .verifier import NusaVerifier, VerifierConfig
 from .voice import NusaVoiceASR, VoiceConfig
 
@@ -38,6 +39,8 @@ class NusaStackPipeline:
         dialect_endpoint_url: str | None = None,
         dialect_mode: str = "auto",
         dialect_model: str = "hf.co/ridloabelian/nusadialek-qwen3-4b-gguf:Q4_K_M",
+        specialist_endpoint_url: str | None = None,
+        specialist_mode: str = "auto",
         verify_hashes: bool = True,
         embed_dim: int = 384,
         verif_threshold: float = 0.4,
@@ -61,6 +64,10 @@ class NusaStackPipeline:
             mode=dialect_mode,
             model=dialect_model,
         )
+        self._specialist_cfg = SpecialistConfig(
+            endpoint_url=specialist_endpoint_url,
+            mode=specialist_mode,
+        )
 
         self._guard: NusaGuard | None = None if lazy else NusaGuard(self._guard_cfg)
         self._retriever: NusaRetriever | None = None if lazy else NusaRetriever(self._embed_cfg)
@@ -70,6 +77,7 @@ class NusaStackPipeline:
         self._speak: NusaSpeakTTS | None = None
         self._agent: NusaAgentClient | None = None
         self._dialect: NusaDialekAdapter | None = None
+        self._specialists: NusaSpecialistAdvisor | None = None
 
     @property
     def guard(self) -> NusaGuard:
@@ -118,6 +126,12 @@ class NusaStackPipeline:
         if self._dialect is None:
             self._dialect = NusaDialekAdapter(self._dialect_cfg)
         return self._dialect
+
+    @property
+    def specialists(self) -> NusaSpecialistAdvisor:
+        if self._specialists is None:
+            self._specialists = NusaSpecialistAdvisor(self._specialist_cfg)
+        return self._specialists
 
     @staticmethod
     def _doc_result_to_passage(doc_res: dict[str, Any]) -> str:

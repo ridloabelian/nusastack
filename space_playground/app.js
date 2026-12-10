@@ -1,4 +1,4 @@
-/* NusaStack v2.1 — Unified Lazy-WASM Browser Pipeline (9-Model Ecosystem) */
+/* NusaStack v2.2 — Unified Lazy-WASM Browser Pipeline (12-Model Ecosystem) */
 (function () {
   "use strict";
 
@@ -228,6 +228,30 @@
         "Bank Indonesia memperingatkan masyarakat agar tidak mengunduh berkas berekstensi .apk dari sumber tidak dikenal melalui pesan WhatsApp.",
       ].join("\n---\n"),
       answer: "",
+    },
+    {
+      label: "5. Spesialis Hukum (UU PDP Pasal 46)",
+      query: "Apa kewajiban notifikasi breach 3x24 jam berdasarkan Pasal 46 UU 27/2022 UU PDP?",
+      corpus: [
+        "Pasal 46 UU Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi mewajibkan pengendali data pribadi menyampaikan pemberitahuan tertulis paling lambat 3 x 24 jam kepada subjek data pribadi dan lembaga apabila terjadi kegagalan pelindungan data pribadi.",
+      ].join("\n---\n"),
+      answer: "Pengendali data wajib menyampaikan pemberitahuan tertulis paling lambat 3 x 24 jam kepada subjek data pribadi dan lembaga terkait berdasarkan Pasal 46 UU PDP.",
+    },
+    {
+      label: "6. Triase Medis IGD (NusaMed-8B)",
+      query: "Pasien mengalami nyeri dada hebat menjalar ke lengan kiri dan sesak napas berat sejak 30 menit lalu, bagaimana triase BPJS?",
+      corpus: [
+        "Dalam layanan JKN BPJS Kesehatan, pasien dengan kondisi gawat darurat (seperti nyeri dada curiga sindrom koroner akut atau stroke) berhak langsung masuk IGD rumah sakit terdekat tanpa surat rujukan FKTP.",
+      ].join("\n---\n"),
+      answer: "GAWAT_DARURAT_IGD: Segera bawa ke IGD terdekat karena kondisi darurat ditanggung BPJS tanpa surat rujukan FKTP.",
+    },
+    {
+      label: "7. Keuangan UMKM & SQL (NusaFin-8B)",
+      query: "Hitung PPh Final PP 55/2022 untuk omzet UMKM orang pribadi dan buatkan kueri SQLite SELECT omzet QRIS.",
+      corpus: [
+        "Berdasarkan PP Nomor 55 Tahun 2022, wajib pajak orang pribadi UMKM dengan peredaran bruto sampai dengan Rp500.000.000 dalam satu tahun pajak tidak dikenai PPh Final 0,5 persen.",
+      ].join("\n---\n"),
+      answer: "Wajib pajak orang pribadi UMKM beromzet hingga Rp500.000.000 per tahun tidak dikenai PPh Final 0,5 persen menurut PP 55/2022.",
     },
   ];
 
@@ -765,24 +789,45 @@
     return { isFaithful: spans.length === 0, maxProb: maxP, spans };
   }
 
+  function routeVerticalDomain(query) {
+    const q = (query || "").toLowerCase();
+    if (/(nyeri dada|sesak napas|mulut mencong|bicara pelo|gawat darurat|igd|bpjs|puskesmas|dosis|bpom|paracetamol)/i.test(q)) {
+      return { domain: "med", model: "nusamed-8b", note: /(nyeri dada|sesak napas|mulut mencong|bicara pelo)/i.test(q) ? "GAWAT_DARURAT_IGD Alert" : "Klinis / BPJS Guard" };
+    }
+    if (/(uu[\s-]*pdp|27\/2022|kuhp|kuhperdata|pesangon|pkwt|pp\s*35\/2021|pasal\s+\d+|hukum)/i.test(q)) {
+      return { domain: "hukum", model: "nusahukum-8b", note: "Statutory Citation Guard" };
+    }
+    if (/(sqlite|select\b|sak\s*emkm|pp\s*55\/2022|coretax|pph|rekonsiliasi|qris|kur\b|omzet|akuntansi)/i.test(q)) {
+      return { domain: "fin", model: "nusafin-8b", note: "Read-Only SELECT SQL Guard" };
+    }
+    if (/(utbk|snbt|cpns|pppk|osn|integral|persamaan kuadrat|hitunglah)/i.test(q)) {
+      return { domain: "edu", model: "nusaedu-8b", note: "SymPy STEM Reasoning" };
+    }
+    if (/(punten|sabaraha|kumaha|piro|regane|matur suksma|tabe|ulun|boha)/i.test(q)) {
+      return { domain: "dialect", model: "nusadialek-4b", note: "8 Nusantara Varieties" };
+    }
+    return { domain: "general", model: "nusaagent-4b", note: "General Tool-Call Agent" };
+  }
+
   async function runAgentPreview(safeQuery, hits, dim) {
     const endpoint = $("input-agent-endpoint").value.trim();
     const currencies = normalizeIndonesianCurrency(safeQuery);
+    const route = routeVerticalDomain(safeQuery);
     const toolCallObj = {
-      name: "nusastack_retrieve",
-      arguments: { query: safeQuery, top_k: 2, dim },
+      name: "nusastack_specialist_consult",
+      arguments: { query: safeQuery, domain: route.domain, target_model: route.model, top_k: 2, dim },
     };
     const xmlPreview = `<tool_call>\n${JSON.stringify(toolCallObj, null, 2)}\n</tool_call>`;
 
     let remoteText = null;
-    let modeLabel = "XML Tool-Call Preview";
+    let modeLabel = `Router -> ${route.model}`;
     if (endpoint) {
       try {
         const resp = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            model: "nusaagent-4b",
+            model: route.model,
             messages: [{ role: "user", content: safeQuery }],
             corpus: hits.map((h) => h.text),
           }),
@@ -790,7 +835,7 @@
         if (resp.ok) {
           const data = await resp.json();
           remoteText = data.choices?.[0]?.message?.content || null;
-          modeLabel = "Live Endpoint";
+          modeLabel = `Live (${route.model})`;
         }
       } catch (_) {}
     }
@@ -799,11 +844,12 @@
     badge.textContent = modeLabel;
     badge.className = "stage-pill ok";
 
+    const routeHtml = `<p><strong>Vertical Router v2.2:</strong> <code>${escHtml(route.domain)}</code> → <code>${escHtml(route.model)}</code> (${escHtml(route.note)})</p>`;
     const curHtml = currencies.length
       ? `<p><strong>Normalisasi IDR:</strong> ${currencies.map((c) => `<code>${escHtml(c.raw)}</code> → <code>Rp ${c.idr.toLocaleString("id-ID")}</code>`).join(", ")}</p>`
       : "";
     const topSnip = hits[0] ? `<p><strong>Grounded Draft:</strong> ${escHtml(remoteText || hits[0].text)}</p>` : "";
-    $("stage25-output").innerHTML = `${curHtml}<pre class="json-box">${escHtml(xmlPreview)}</pre>${topSnip}`;
+    $("stage25-output").innerHTML = `${routeHtml}${curHtml}<pre class="json-box">${escHtml(xmlPreview)}</pre>${topSnip}`;
   }
 
   function renderGuard(res) {
@@ -906,7 +952,7 @@
           $("stage3-badge").textContent = "NO ANSWER";
           $("stage3-output").textContent = "Masukkan jawaban kandidat untuk diaudit NusaVerif.";
         }
-        setStatus(`Full Cascade v2.1 selesai dalam ${(performance.now() - tStart).toFixed(0)} ms.`, "ready");
+        setStatus(`Full Cascade v2.2 selesai dalam ${(performance.now() - tStart).toFixed(0)} ms.`, "ready");
       } else if (mode === "retrieve") {
         const t1 = performance.now();
         const hits = await runRetrieve(query, docs, dim);

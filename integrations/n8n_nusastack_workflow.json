@@ -1,5 +1,5 @@
 {
-  "name": "NusaStack v2.1 Sovereign AI Cascade (WhatsApp / Webhook)",
+  "name": "NusaStack v2.2 Sovereign AI & Specialist Cascade (WhatsApp / Webhook)",
   "nodes": [
     {
       "parameters": {
@@ -18,7 +18,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://nusastack:8765/v1/pipeline",
+        "url": "http://nusastack:8765/v1/specialists/consult",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -30,11 +30,11 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: $json.body.query || $json.body.message || '', corpus: $json.body.corpus || [], answer: $json.body.answer || null, use_agent: true, redact_pii: true }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: $json.body.query || $json.body.message || '', domain: $json.body.domain || 'auto', corpus: $json.body.corpus || [], sql_schema: $json.body.sql_schema || null, execute_sql: Boolean($json.body.execute_sql), guard: true, redact_pii: true }) }}",
         "options": {}
       },
       "id": "a1b2c3d4-0002-4000-8000-000000000002",
-      "name": "NusaStack Pipeline Cascade",
+      "name": "NusaStack Specialist Consult Cascade",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [480, 300]
@@ -126,7 +126,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ status: 'ok', reply: $json.final_answer, safe_query: $json.safe_query, timings_ms: $json.timings_ms }) }}",
+        "responseBody": "={{ JSON.stringify({ status: 'ok', domain: $json.domain || 'general', model: $json.model || 'nusaagent-4b', reply: $json.answer || $json.final_answer, safety_alerts: $json.safety_alerts || [], sql_execution: $json.sql_execution || null }) }}",
         "options": {}
       },
       "id": "a1b2c3d4-0006-4000-8000-000000000006",
@@ -141,14 +141,14 @@
       "main": [
         [
           {
-            "node": "NusaStack Pipeline Cascade",
+            "node": "NusaStack Specialist Consult Cascade",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "NusaStack Pipeline Cascade": {
+    "NusaStack Specialist Consult Cascade": {
       "main": [
         [
           {

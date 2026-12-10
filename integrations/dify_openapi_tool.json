@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "NusaStack v2.1 Indonesian Sovereign AI API",
-    "version": "2.1.0",
-    "description": "OpenAPI 3.1.0 Custom Tool specification for Dify covering all 9 NusaStack v2.1 roles: TamengNusa Guard, NusaDialek-4B Regional Normalizer, NusaRAG Retrieval, NusaVerif Audit, NusaSpeak TTS (/v1/audio/speech), Full Pipeline, and OpenAI-compatible Chat Completions (nusaagent-4b, nusaedu-8b, nusadialek-4b)."
+    "title": "NusaStack v2.2 Indonesian Sovereign AI API",
+    "version": "2.2.0",
+    "description": "OpenAPI 3.1.0 Custom Tool specification for Dify covering all 12 NusaStack v2.2 roles: TamengNusa Guard, NusaDialek-4B, NusaRAG, NusaVerif, NusaSpeak TTS (/v1/audio/speech), Vertical Specialist Routing (/v1/specialists/route & /v1/specialists/consult for NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaEdu-8B), and OpenAI-compatible Chat Completions."
   },
   "servers": [
     {
@@ -143,7 +143,7 @@
                   "model": {
                     "type": "string",
                     "default": "nusaagent-4b",
-                    "enum": ["nusaagent-4b", "nusaedu-8b", "nusadialek-4b"]
+                    "enum": ["nusaagent-4b", "nusaedu-8b", "nusahukum-8b", "nusamed-8b", "nusafin-8b", "nusadialek-4b"]
                   },
                   "messages": {
                     "type": "array",
@@ -226,6 +226,66 @@
         "responses": {
           "200": {
             "description": "Normalized standard Indonesian query, detected dialect/register, and optional RAG hits"
+          }
+        }
+      }
+    },
+    "/v1/specialists/route": {
+      "post": {
+        "operationId": "nusastackSpecialistsRoute",
+        "summary": "Classify an Indonesian query across vertical specialist domains (general, edu, hukum, med, fin, dialect)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                  "query": { "type": "string" },
+                  "dialect_hint": { "type": "string" },
+                  "has_sql_schema": { "type": "boolean", "default": false }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Target specialist domain, model ID, confidence score, and matched signals"
+          }
+        }
+      }
+    },
+    "/v1/specialists/consult": {
+      "post": {
+        "operationId": "nusastackSpecialistsConsult",
+        "summary": "Consult NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaEdu-8B, NusaDialek-4B, or NusaAgent-4B with IGD red-flag, statutory citation & read-only SQLite guards",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                  "query": { "type": "string" },
+                  "domain": { "type": "string", "default": "auto", "enum": ["auto", "general", "edu", "hukum", "med", "fin", "dialect"] },
+                  "context": { "type": "string" },
+                  "corpus": { "type": "array", "items": { "type": "string" } },
+                  "sql_schema": { "type": "string" },
+                  "sql_seed": { "type": "string" },
+                  "execute_sql": { "type": "boolean", "default": false },
+                  "guard": { "type": "boolean", "default": false },
+                  "redact_pii": { "type": "boolean", "default": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Specialist response with routing metadata, safety alerts, and optional SQLite execution output"
           }
         }
       }

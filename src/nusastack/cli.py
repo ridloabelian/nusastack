@@ -1,4 +1,4 @@
-"""Command-line interface for NusaStack v2.1 SDK and local HTTP/MCP server."""
+"""Command-line interface for NusaStack v2.2 SDK and local HTTP/MCP server."""
 
 from __future__ import annotations
 
@@ -34,6 +34,13 @@ def _add_model_args(parser: argparse.ArgumentParser) -> None:
         choices=["auto", "http", "local", "fallback"],
         help="NusaDialek inference mode",
     )
+    parser.add_argument("--specialist-url", default=None, help="OpenAI-compatible vertical specialist endpoint URL")
+    parser.add_argument(
+        "--specialist-mode",
+        default="auto",
+        choices=["auto", "http", "fallback"],
+        help="Vertical specialist advisor mode",
+    )
     parser.add_argument("--no-verify-hashes", action="store_true", help="Skip SHA-256 verification on load")
 
 
@@ -50,6 +57,8 @@ def _build_pipeline(args: argparse.Namespace) -> NusaStackPipeline:
         agent_mode=getattr(args, "mode", None) or args.agent_mode,
         dialect_endpoint_url=args.dialect_url,
         dialect_mode=args.dialect_mode,
+        specialist_endpoint_url=args.specialist_url,
+        specialist_mode=getattr(args, "consult_mode", None) or args.specialist_mode,
         verify_hashes=not args.no_verify_hashes,
     )
 
@@ -59,7 +68,7 @@ def _print_json(data: Any) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="nusastack", description="NusaStack v2.1 Indonesian Sovereign AI CLI")
+    parser = argparse.ArgumentParser(prog="nusastack", description="NusaStack v2.2 Indonesian Sovereign AI CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_guard = sub.add_parser("guard", help="Run threat & UU-PDP PII inspection")
@@ -99,6 +108,23 @@ def main(argv: list[str] | None = None) -> int:
     _add_model_args(p_dl)
     p_dl.add_argument("--text", required=True)
     p_dl.add_argument("--dialect", default=None)
+
+    p_rt = sub.add_parser("route", help="Route an Indonesian query across vertical specialist domains")
+    _add_model_args(p_rt)
+    p_rt.add_argument("--query", required=True)
+    p_rt.add_argument("--dialect-hint", default=None)
+    p_rt.add_argument("--has-sql-schema", action="store_true")
+
+    p_cs = sub.add_parser("consult", help="Consult NusaHukum/NusaMed/NusaFin/NusaEdu/NusaDialek with built-in safety guards")
+    _add_model_args(p_cs)
+    p_cs.add_argument("--query", required=True)
+    p_cs.add_argument("--domain", default="auto", choices=["auto", "general", "edu", "hukum", "med", "fin", "dialect"])
+    p_cs.add_argument("--context", default=None)
+    p_cs.add_argument("--sql-schema", default=None)
+    p_cs.add_argument("--sql-seed", default=None)
+    p_cs.add_argument("--dialect-hint", default=None)
+    p_cs.add_argument("--execute-sql", action="store_true")
+    p_cs.add_argument("--mode", dest="consult_mode", default=None, choices=["auto", "http", "fallback"])
 
     p_chat = sub.add_parser("chat", help="Run guarded RAG + NusaAgent synthesis + NusaVerif audit")
     _add_model_args(p_chat)
@@ -165,6 +191,26 @@ def main(argv: list[str] | None = None) -> int:
         )
     elif args.command == "dialect":
         _print_json(pipe.dialect.normalize_query(args.text, dialect=args.dialect))
+    elif args.command == "route":
+        _print_json(
+            pipe.specialists.route(
+                args.query,
+                dialect_hint=args.dialect_hint,
+                has_sql_schema=args.has_sql_schema,
+            )
+        )
+    elif args.command == "consult":
+        _print_json(
+            pipe.specialists.consult(
+                args.query,
+                domain=args.domain,
+                context=args.context,
+                sql_schema=args.sql_schema,
+                sql_seed=args.sql_seed,
+                dialect_hint=args.dialect_hint,
+                execute_sql=args.execute_sql,
+            )
+        )
     elif args.command == "chat":
         _print_json(
             pipe.run(
@@ -190,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
     elif args.command == "serve":
-        print(f"Serving NusaStack v2.1 REST + OpenAI + MCP at http://{args.host}:{args.port} (/health, /v1/*, /mcp)")
+        print(f"Serving NusaStack v2.2 REST + OpenAI + MCP at http://{args.host}:{args.port} (/health, /v1/*, /mcp)")
         start_server(pipe, host=args.host, port=args.port, background=False)
     return 0
 

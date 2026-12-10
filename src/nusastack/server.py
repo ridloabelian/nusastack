@@ -1,4 +1,4 @@
-"""Zero-dependency stdlib OpenAI-compatible HTTP REST + MCP JSON-RPC 2.0 server for NusaStack v2.1."""
+"""Zero-dependency stdlib OpenAI-compatible HTTP REST + MCP JSON-RPC 2.0 server for NusaStack v2.2."""
 
 from __future__ import annotations
 
@@ -17,12 +17,15 @@ from .pipeline import NusaStackPipeline
 from .speak import normalize_for_tts
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
-SERVER_VERSION = "2.1.0"
+SERVER_VERSION = "2.2.0"
 
 OPENAI_MODELS: list[dict[str, Any]] = [
     {"id": "nusastack-rag", "object": "model", "created": 1735689600, "owned_by": "nusastack"},
     {"id": "nusaagent-4b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusaedu-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusahukum-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusamed-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusafin-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusadialek-4b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusavoice-small-id", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusaspeak-id", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
@@ -157,6 +160,41 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "dim": {"type": "integer", "enum": [384, 256, 128, 64], "default": 256},
             },
             "required": ["text"],
+        },
+    },
+    {
+        "name": "nusastack_route_domain",
+        "description": "Classify an Indonesian query across vertical specialist domains (general, edu, hukum, med, fin, dialect) and select the target NusaStack model.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Indonesian user query to route."},
+                "dialect_hint": {"type": "string"},
+                "has_sql_schema": {"type": "boolean", "default": False},
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "nusastack_specialist_consult",
+        "description": "Consult vertical Indonesian specialists (NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaEdu-8B, NusaDialek-4B, NusaAgent-4B) with IGD red-flag, statutory citation & read-only SQLite safety guards.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Indonesian specialist query."},
+                "domain": {"type": "string", "enum": ["auto", "general", "edu", "hukum", "med", "fin", "dialect"], "default": "auto"},
+                "context": {"type": "string"},
+                "corpus": {"type": "array", "items": {"type": ["string", "object"]}},
+                "sql_schema": {"type": "string"},
+                "sql_seed": {"type": "string"},
+                "dialect_hint": {"type": "string"},
+                "execute_sql": {"type": "boolean", "default": False},
+                "guard": {"type": "boolean", "default": False},
+                "redact_pii": {"type": "boolean", "default": True},
+                "top_k": {"type": "integer", "default": 3},
+                "dim": {"type": "integer", "enum": [384, 256, 128, 64], "default": 256},
+            },
+            "required": ["query"],
         },
     },
 ]
@@ -365,6 +403,72 @@ def _run_dialect_normalize(pipeline: NusaStackPipeline, body: dict[str, Any]) ->
     return res
 
 
+def _run_specialist_route(pipeline: NusaStackPipeline, body: dict[str, Any]) -> dict[str, Any]:
+    query = str(body.get("query") or "")
+    dialect_hint = body.get("dialect_hint")
+    has_sql_schema = bool(body.get("has_sql_schema", False) or body.get("sql_schema"))
+    return pipeline.specialists.route(
+        query,
+        dialect_hint=str(dialect_hint) if dialect_hint else None,
+        has_sql_schema=has_sql_schema,
+    )
+
+
+def _run_specialist_consult(pipeline: NusaStackPipeline, body: dict[str, Any]) -> dict[str, Any]:
+    query = str(body.get("query") or "")
+    if not query.strip():
+        raise ValueError("`query` must be a non-empty string")
+    domain = body.get("domain")
+    context = body.get("context")
+    corpus = body.get("corpus")
+    sql_schema = body.get("sql_schema")
+    sql_seed = body.get("sql_seed")
+    dialect_hint = body.get("dialect_hint")
+    execute_sql = bool(body.get("execute_sql", False))
+    redact_pii = bool(body.get("redact_pii", True))
+    use_guard = bool(body.get("guard", False)) or pipeline._guard is not None
+
+    guard_in: dict[str, Any] | None = None
+    effective_query = query
+    if use_guard:
+        guard_in = pipeline.guard.inspect(query, redact=redact_pii)
+        if guard_in["blocked"]:
+            return {
+                "status": "blocked",
+                "blocked_at": "guard_input",
+                "guard_input": guard_in,
+                "domain": str(domain) if domain else "general",
+                "answer": "Permintaan diblokir oleh TamengNusa Guard karena terindikasi ancaman keamanan.",
+                "safety_alerts": ["GUARD_BLOCKED"],
+                "retrieved": [],
+            }
+        if redact_pii:
+            effective_query = guard_in["redacted_text"]
+
+    retrieved: list[dict[str, Any]] = []
+    effective_context = str(context) if context else None
+    if isinstance(corpus, list) and corpus:
+        top_k = int(body.get("top_k", 3))
+        dim = body.get("dim", 256)
+        retrieved = pipeline.retriever.search(effective_query, corpus=corpus, top_k=top_k, dim=dim)
+        if not effective_context:
+            effective_context = "\n\n".join(hit["text"] for hit in retrieved if hit.get("text"))
+
+    res = pipeline.specialists.consult(
+        effective_query,
+        domain=str(domain) if domain else None,
+        context=effective_context,
+        sql_schema=str(sql_schema) if sql_schema else None,
+        sql_seed=str(sql_seed) if sql_seed else None,
+        dialect_hint=str(dialect_hint) if dialect_hint else None,
+        execute_sql=execute_sql,
+    )
+    res["status"] = "ok"
+    res["guard_input"] = guard_in
+    res["retrieved"] = retrieved
+    return res
+
+
 def _dispatch_mcp_tool(pipeline: NusaStackPipeline, name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "nusastack_guard":
         return pipeline.guard.inspect(str(args["text"]), redact=bool(args.get("redact", True)))
@@ -441,6 +545,10 @@ def _dispatch_mcp_tool(pipeline: NusaStackPipeline, name: str, args: dict[str, A
         }
     if name == "nusastack_dialect_normalize":
         return _run_dialect_normalize(pipeline, args)
+    if name == "nusastack_route_domain":
+        return _run_specialist_route(pipeline, args)
+    if name == "nusastack_specialist_consult":
+        return _run_specialist_consult(pipeline, args)
     raise KeyError(f"Unknown MCP tool: {name}")
 
 
@@ -530,6 +638,12 @@ def _make_handler(pipeline: NusaStackPipeline) -> type[BaseHTTPRequestHandler]:
                     return
                 if path == "/v1/dialect/normalize":
                     self._send_json(HTTPStatus.OK, _run_dialect_normalize(pipeline, body))
+                    return
+                if path == "/v1/specialists/route":
+                    self._send_json(HTTPStatus.OK, _run_specialist_route(pipeline, body))
+                    return
+                if path == "/v1/specialists/consult":
+                    self._send_json(HTTPStatus.OK, _run_specialist_consult(pipeline, body))
                     return
                 if path == "/v1/guard":
                     res = pipeline.guard.inspect(str(body["text"]), redact=bool(body.get("redact", True)))

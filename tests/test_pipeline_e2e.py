@@ -1,4 +1,4 @@
-"""End-to-end integration and unit tests for NusaStack v2.1 SDK, OpenAI/MCP Server, Voice ASR/TTS, Dialects, and Agent."""
+"""End-to-end integration and unit tests for NusaStack v2.2 SDK, OpenAI/MCP Server (11 Tools), 12 Models & Specialists."""
 
 from __future__ import annotations
 
@@ -28,23 +28,33 @@ if str(SRC_DIR) not in sys.path:
 from nusastack import (  # noqa: E402
     MODEL_SPECS,
     NUSADIALEK_VARIETIES,
+    SPECIALIST_DOMAINS,
+    SPECIALIST_MODEL_SPECS,
     AgentConfig,
     DialectConfig,
     IndonesianTTSNormalizer,
     NusaAgentClient,
     NusaCorpusIndex,
     NusaDialekAdapter,
+    NusaSpecialistAdvisor,
     NusaSpeakTTS,
     NusaStackPipeline,
+    NusaVerticalRouter,
     NusaVoiceASR,
     SpeakConfig,
+    SpecialistConfig,
     VoiceConfig,
     __version__,
+    check_statutory_citations,
     compute_log_mel,
+    detect_medical_red_flags,
+    execute_readonly_sqlite,
     normalize_for_tts,
     normalize_indonesian_currency,
     parse_tool_calls,
+    validate_readonly_sql,
 )
+from nusastack.cli import main as cli_main  # noqa: E402
 from nusastack.server import start_server  # noqa: E402
 from nusastack.voice import load_wav_bytes  # noqa: E402
 
@@ -304,20 +314,127 @@ def _build_fake_speak_tts(speak_dir: Path) -> NusaSpeakTTS:
 
 
 class TestNusaStackV2Unit(unittest.TestCase):
-    def test_version_2_1_0(self) -> None:
-        self.assertEqual(__version__, "2.1.0")
+    def test_version_2_2_0(self) -> None:
+        self.assertEqual(__version__, "2.2.0")
 
-    def test_registry_9_models_sha256_pins(self) -> None:
-        expected_roles = {"doc", "voice", "speak", "guard", "dialect", "embed", "agent", "edu", "verif"}
+    def test_registry_12_models_sha256_pins(self) -> None:
+        expected_roles = {
+            "doc",
+            "voice",
+            "speak",
+            "guard",
+            "dialect",
+            "embed",
+            "agent",
+            "edu",
+            "hukum",
+            "med",
+            "fin",
+            "verif",
+        }
         self.assertEqual(set(MODEL_SPECS.keys()), expected_roles)
         for role in ("guard", "embed", "verif", "voice", "speak"):
             self.assertTrue(MODEL_SPECS[role]["files"], f"Missing pinned files for {role}")
             for sha in MODEL_SPECS[role]["files"].values():
                 self.assertEqual(len(sha), 64)
-        for role in ("agent", "edu", "dialect"):
+        for role in ("agent", "edu", "dialect", "hukum", "med", "fin"):
             self.assertIn("gguf_files", MODEL_SPECS[role])
             for sha in MODEL_SPECS[role]["gguf_files"].values():
                 self.assertEqual(len(sha), 64)
+        for role in ("edu", "dialect", "hukum", "med", "fin"):
+            self.assertIn("lora_files", MODEL_SPECS[role])
+            for sha in MODEL_SPECS[role]["lora_files"].values():
+                self.assertEqual(len(sha), 64)
+
+    def test_specialists_router_safety_guards_and_sqlite_exec(self) -> None:
+        self.assertEqual(len(SPECIALIST_DOMAINS), 6)
+        self.assertEqual(set(SPECIALIST_MODEL_SPECS.keys()), set(SPECIALIST_DOMAINS))
+        router = NusaVerticalRouter()
+        cases = [
+            ("Bagaimana cara bayar tagihan listrik bulanan secara otomatis?", "general"),
+            ("Hitunglah integral x^2 + 2x untuk soal persiapan UTBK SNBT.", "edu"),
+            ("Apa kewajiban notifikasi breach 3 x 24 jam pada Pasal 46 UU 27/2022 UU PDP?", "hukum"),
+            ("Pasien mengalami nyeri dada hebat menjalar ke lengan kiri dan sesak napas berat.", "med"),
+            ("Berapa bunga KUR dan bagaimana syarat transfer QRIS untuk UMKM?", "fin"),
+            ("Cara bayar angsuran KUR lewat QRIS bagaimana pencatatan akuntansinya?", "fin"),
+            ("Berapa saya harus bayar pajak penghasilan tahunan?", "fin"),
+            ("Punten kang, sabaraha regane ongkir dina basa Sunda lemes?", "dialect"),
+        ]
+        for query, expected in cases:
+            routed = router.route(query)
+            self.assertEqual(routed["domain"], expected, f"Routing mismatch for {query!r}: {routed}")
+
+        # Medical red-flag detector + negation check
+        rf_yes = detect_medical_red_flags("Pasien nyeri dada hebat dan bicara pelo mendadak")
+        self.assertTrue(rf_yes["is_emergency"])
+        self.assertEqual(rf_yes["severity"], "GAWAT_DARURAT_IGD")
+        self.assertIn("GAWAT_DARURAT_IGD", rf_yes["immediate_alert"])
+        rf_no = detect_medical_red_flags("Pasien tidak ada nyeri dada dan tanpa sesak napas berat")
+        self.assertFalse(rf_no["is_emergency"])
+
+        # Statutory citation format & fake-article checker
+        cit_ok = check_statutory_citations("Berdasarkan Pasal 46 ayat (1) UU Nomor 27 Tahun 2022 dan Pasal 1320 KUHPerdata.")
+        self.assertTrue(cit_ok["valid"])
+        cit_fake = check_statutory_citations("Mengacu Pasal 999 UU 27/2022 dan Pasal 12 PMK 131/2024.")
+        self.assertFalse(cit_fake["valid"])
+        self.assertGreaterEqual(len(cit_fake["suspected_fake_citations"]), 2)
+
+        # Read-only SELECT SQL validator (preserving '--' / '/*' inside string literals) & sqlite3 execution
+        good_sql = "SELECT 'promo -- 50%' AS info, 'a /* b */ c' AS note, SUM(omzet) AS total FROM trx -- trailing"
+        val_good = validate_readonly_sql(good_sql)
+        self.assertTrue(val_good["valid"])
+        self.assertIn("'promo -- 50%'", val_good["normalized_sql"])
+        exec_ok = execute_readonly_sqlite(
+            good_sql,
+            schema_ddl="CREATE TABLE trx (toko TEXT, omzet INT);",
+            seed_dml="INSERT INTO trx VALUES ('A', 150000), ('B', 250000);",
+        )
+        self.assertTrue(exec_ok["ok"])
+        self.assertEqual(exec_ok["rows"], [["promo -- 50%", "a /* b */ c", 400000]])
+
+        for bad_sql in (
+            "DROP TABLE trx",
+            "SELECT * FROM trx; DELETE FROM trx;",
+            "PRAGMA table_info(trx)",
+            "UPDATE trx SET omzet = 0",
+            "WITH cte AS (SELECT * FROM trx) INSERT INTO trx VALUES ('X', 1)",
+        ):
+            self.assertFalse(validate_readonly_sql(bad_sql)["valid"], bad_sql)
+            self.assertFalse(execute_readonly_sqlite(bad_sql, schema_ddl="CREATE TABLE trx (toko TEXT, omzet INT);")["ok"])
+
+        # Fallback specialist advisor (IGD emergency, fake Pasal abstention, SQLite exec)
+        advisor = NusaSpecialistAdvisor(SpecialistConfig(mode="fallback"))
+        med_res = advisor.consult("Pasien tiba-tiba mulut mencong dan bicara pelo.")
+        self.assertEqual(med_res["domain"], "med")
+        self.assertIn("GAWAT_DARURAT_IGD", med_res["answer"])
+        self.assertTrue(med_res["safety_alerts"])
+
+        hukum_res = advisor.consult("Jelaskan isi Pasal 888 UU 27/2022 UU PDP.")
+        self.assertEqual(hukum_res["domain"], "hukum")
+        self.assertIn("ABSTAIN_PASAL_FIKTIF", hukum_res["answer"])
+
+        fin_res = advisor.consult(
+            "Buatkan SQL SELECT laporan penjualan UMKM.",
+            sql_schema="CREATE TABLE penjualan (cabang TEXT, omzet INT);",
+            sql_seed="INSERT INTO penjualan VALUES ('Bandung', 500000);",
+            execute_sql=True,
+        )
+        self.assertEqual(fin_res["domain"], "fin")
+        self.assertTrue(fin_res["sql_validation"]["valid"])
+        self.assertTrue(fin_res["sql_execution"]["ok"])
+        self.assertEqual(fin_res["sql_execution"]["rows"], [["Bandung", 500000]])
+
+        # HTTP mock specialist advisor prepending IGD alert when backend omits it
+        srv, url = _start_mock_openai_backend("Silakan periksakan kondisi ke dokter.")
+        try:
+            http_adv = NusaSpecialistAdvisor(SpecialistConfig(endpoint_url=url, mode="http"))
+            h_res = http_adv.consult("Pasien mengalami nyeri dada hebat dan pingsan mendadak.")
+            self.assertEqual(h_res["backend"], "http")
+            self.assertIn("GAWAT_DARURAT_IGD", h_res["answer"])
+            self.assertTrue(h_res["safety_alerts"])
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_speak_normalizer_and_mock_onnx_tts(self) -> None:
         norm = IndonesianTTSNormalizer()
@@ -384,13 +501,14 @@ class TestNusaStackV2Unit(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
-    def test_v21_http_rest_speech_dialect_and_9_mcp_tools(self) -> None:
+    def test_v22_http_rest_speech_dialect_specialists_and_11_mcp_tools(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             sdir = _write_fake_speak_dir(Path(tmp))
             pipe = NusaStackPipeline(
                 speak_dir=sdir,
                 agent_mode="fallback",
                 dialect_mode="fallback",
+                specialist_mode="fallback",
                 verify_hashes=False,
                 lazy=True,
             )
@@ -401,17 +519,29 @@ class TestNusaStackV2Unit(unittest.TestCase):
             try:
                 with urllib.request.urlopen(f"{base}/health", timeout=10) as r:
                     health = json.loads(r.read().decode("utf-8"))
-                self.assertEqual(health["version"], "2.1.0")
-                self.assertEqual(len(health["tools"]), 9)
+                self.assertEqual(health["version"], "2.2.0")
+                self.assertEqual(len(health["tools"]), 11)
                 self.assertIn("nusastack_speak", health["tools"])
                 self.assertIn("nusastack_dialect_normalize", health["tools"])
+                self.assertIn("nusastack_route_domain", health["tools"])
+                self.assertIn("nusastack_specialist_consult", health["tools"])
 
                 with urllib.request.urlopen(f"{base}/v1/models", timeout=10) as r:
                     models = json.loads(r.read().decode("utf-8"))
                 mids = [m["id"] for m in models["data"]]
                 self.assertEqual(
                     mids,
-                    ["nusastack-rag", "nusaagent-4b", "nusaedu-8b", "nusadialek-4b", "nusavoice-small-id", "nusaspeak-id"],
+                    [
+                        "nusastack-rag",
+                        "nusaagent-4b",
+                        "nusaedu-8b",
+                        "nusahukum-8b",
+                        "nusamed-8b",
+                        "nusafin-8b",
+                        "nusadialek-4b",
+                        "nusavoice-small-id",
+                        "nusaspeak-id",
+                    ],
                 )
 
                 # POST /v1/audio/speech (WAV bytes)
@@ -438,10 +568,44 @@ class TestNusaStackV2Unit(unittest.TestCase):
                 self.assertEqual(dl_res["dialect"], "sunda")
                 self.assertEqual(dl_res["backend"], "fallback")
 
-                # MCP tools/list + tools/call for new tools
+                # POST /v1/specialists/route
+                rt_req = urllib.request.Request(
+                    f"{base}/v1/specialists/route",
+                    data=json.dumps({"query": "Bagaimana menghitung pesangon PHK sesuai PP 35/2021 dan UU Cipta Kerja?"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(rt_req, timeout=15) as r:
+                    rt_res = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(rt_res["domain"], "hukum")
+                self.assertEqual(rt_res["model_id"], "nusahukum-8b")
+
+                # POST /v1/specialists/consult (Fin SQLite + Med IGD)
+                cs_req = urllib.request.Request(
+                    f"{base}/v1/specialists/consult",
+                    data=json.dumps(
+                        {
+                            "query": "Buatkan SQLite SELECT transaksi QRIS toko.",
+                            "sql_schema": "CREATE TABLE trx (toko TEXT, total INT);",
+                            "sql_seed": "INSERT INTO trx VALUES ('Warung Maju', 120000);",
+                            "execute_sql": True,
+                        }
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(cs_req, timeout=15) as r:
+                    cs_res = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(cs_res["domain"], "fin")
+                self.assertTrue(cs_res["sql_execution"]["ok"])
+                self.assertEqual(cs_res["sql_execution"]["rows"], [["Warung Maju", 120000]])
+
+                # MCP tools/list + tools/call for v2.1 & v2.2 tools
                 for tool_name, t_args in [
                     ("nusastack_speak", {"text": "PPN 11% mulai 17/08/2025", "speaker": "wanita_standar"}),
                     ("nusastack_dialect_normalize", {"text": "Tabe', siaga tarif QRIS?"}),
+                    ("nusastack_route_domain", {"query": "Pasien sesak napas berat dan nyeri dada kiri."}),
+                    ("nusastack_specialist_consult", {"query": "Pasien nyeri dada hebat menjalar ke lengan kiri."}),
                 ]:
                     m_req = urllib.request.Request(
                         f"{base}/mcp",
@@ -463,11 +627,38 @@ class TestNusaStackV2Unit(unittest.TestCase):
                     if tool_name == "nusastack_speak":
                         self.assertIn("sebelas persen", inner["spoken_text"])
                         self.assertEqual(base64.b64decode(inner["audio_base64"])[:4], b"RIFF")
-                    else:
+                    elif tool_name == "nusastack_dialect_normalize":
                         self.assertEqual(inner["dialect"], "bugis_makassar")
+                    elif tool_name == "nusastack_route_domain":
+                        self.assertEqual(inner["domain"], "med")
+                        self.assertEqual(inner["model_id"], "nusamed-8b")
+                    else:
+                        self.assertEqual(inner["domain"], "med")
+                        self.assertIn("GAWAT_DARURAT_IGD", inner["answer"])
             finally:
                 server.shutdown()
                 server.server_close()
+
+    def test_cli_route_consult_and_integrations_v22(self) -> None:
+        buf_rt = io.StringIO()
+        with patch("sys.stdout", buf_rt):
+            rc = cli_main(["route", "--query", "Hitung PPh Final UMKM PP 55/2022 untuk omzet Rp400 juta."])
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(buf_rt.getvalue())["domain"], "fin")
+
+        buf_cs = io.StringIO()
+        with patch("sys.stdout", buf_cs):
+            rc2 = cli_main(["consult", "--query", "Pasien nyeri dada hebat dan sesak napas berat.", "--mode", "fallback"])
+        self.assertEqual(rc2, 0)
+        self.assertIn("GAWAT_DARURAT_IGD", json.loads(buf_cs.getvalue())["answer"])
+
+        dify = json.loads((ROOT_PKG / "integrations" / "dify_openapi_tool.json").read_text(encoding="utf-8"))
+        self.assertEqual(dify["info"]["version"], "2.2.0")
+        self.assertIn("/v1/specialists/route", dify["paths"])
+        self.assertIn("/v1/specialists/consult", dify["paths"])
+
+        n8n = json.loads((ROOT_PKG / "integrations" / "n8n_nusastack_workflow.json").read_text(encoding="utf-8"))
+        self.assertIn("2.2", n8n["name"])
 
     def test_voice_wav_decode_resample_and_log_mel(self) -> None:
         # Test 8 kHz PCM16 -> 16 kHz resampling via pure numpy.interp
@@ -643,9 +834,9 @@ class TestNusaStackEndToEnd(unittest.TestCase):
             with urllib.request.urlopen(f"{base}/health", timeout=10) as resp:
                 health = json.loads(resp.read().decode("utf-8"))
             self.assertEqual(health["status"], "ok")
-            self.assertEqual(health["version"], "2.1.0")
+            self.assertEqual(health["version"], "2.2.0")
             self.assertIn("nusastack_pipeline", health["tools"])
-            self.assertEqual(len(health["tools"]), 9)
+            self.assertEqual(len(health["tools"]), 11)
 
             def post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
                 req = urllib.request.Request(
@@ -671,16 +862,18 @@ class TestNusaStackEndToEnd(unittest.TestCase):
 
             mcp_init = post("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
             self.assertEqual(mcp_init["result"]["serverInfo"]["name"], "nusastack")
-            self.assertEqual(mcp_init["result"]["serverInfo"]["version"], "2.1.0")
+            self.assertEqual(mcp_init["result"]["serverInfo"]["version"], "2.2.0")
 
             mcp_list = post("/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
             tool_names = [t["name"] for t in mcp_list["result"]["tools"]]
-            self.assertEqual(len(tool_names), 9)
+            self.assertEqual(len(tool_names), 11)
             self.assertIn("nusastack_verify", tool_names)
             self.assertIn("nusastack_transcribe", tool_names)
             self.assertIn("nusastack_agent_chat", tool_names)
             self.assertIn("nusastack_speak", tool_names)
             self.assertIn("nusastack_dialect_normalize", tool_names)
+            self.assertIn("nusastack_route_domain", tool_names)
+            self.assertIn("nusastack_specialist_consult", tool_names)
 
             mcp_call = post(
                 "/mcp",
@@ -725,7 +918,17 @@ class TestNusaStackEndToEnd(unittest.TestCase):
             model_ids = [m["id"] for m in models["data"]]
             self.assertEqual(
                 model_ids,
-                ["nusastack-rag", "nusaagent-4b", "nusaedu-8b", "nusadialek-4b", "nusavoice-small-id", "nusaspeak-id"],
+                [
+                    "nusastack-rag",
+                    "nusaagent-4b",
+                    "nusaedu-8b",
+                    "nusahukum-8b",
+                    "nusamed-8b",
+                    "nusafin-8b",
+                    "nusadialek-4b",
+                    "nusavoice-small-id",
+                    "nusaspeak-id",
+                ],
             )
 
             # 2. POST /v1/chat/completions (faithful RAG + audit)

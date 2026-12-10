@@ -124,6 +124,57 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
         },
         "files": {},
     },
+    "hukum": {
+        "repo_id": "ridloabelian/nusahukum-qwen3-8b-lora",
+        "base_model": "Qwen/Qwen3-8B",
+        "gguf_repo_id": "ridloabelian/nusahukum-qwen3-8b-gguf",
+        "lora_files": {
+            "adapter_model.safetensors": "66ba5c9d492a7aa5755bef4d0de2ad7bd13cfac108adfb963d9388fbf3130aa7",
+            "adapter_config.json": "b181564b94c1fd7b7dbae6bf6a3f387bdcf35a85ee38583d153e8d936a9f89c3",
+            "tokenizer.json": "fd9dcae7842989dbf9a4e401ef7e4780c8baae5e17174c6e345ef52f50f1422a",
+            "eval_metrics.json": "5306324f7cd6579b3edcdc3f264743b610312d1c41b69895ee2cdb4683858328",
+        },
+        "gguf_files": {
+            "nusahukum-qwen3-8b-v1-Q4_K_M.gguf": "3ab6b35151304cb26a19a3172502b26d0a04f2d84c2f8c0c41f99f6b49e64c4f",
+            "nusahukum-qwen3-8b-v1-lora-f16.gguf": "be2abe606191a00466cf118f51edde2ade0d6dc1d10ddbaae5b24dbaa70a5aa4",
+            "Modelfile": "c59446495f530ea503ef2a4bf98ccabff8d20afc60d2f53ae9ce0594bfc43431",
+        },
+        "files": {},
+    },
+    "med": {
+        "repo_id": "ridloabelian/nusamed-qwen3-8b-lora",
+        "base_model": "Qwen/Qwen3-8B",
+        "gguf_repo_id": "ridloabelian/nusamed-qwen3-8b-gguf",
+        "lora_files": {
+            "adapter_model.safetensors": "77a079030e11badb0f5602670cd135f7991920e0df96e1f20c347f4df24a68aa",
+            "adapter_config.json": "55bbc69ef9b71c0c9323ef25e39a4cfac0a192565e65875bd8fb4d5d78a098a3",
+            "tokenizer.json": "fd9dcae7842989dbf9a4e401ef7e4780c8baae5e17174c6e345ef52f50f1422a",
+            "eval_metrics.json": "a81114177cc329c0817d6a585f0b9ee74c328adc06ac2bb1e638840ead2b0d4c",
+        },
+        "gguf_files": {
+            "nusamed-qwen3-8b-v1-Q4_K_M.gguf": "4439873cd67da8a2c56ec2f369ef330f39fa3256f50692f08c1dd970dd2fd3cd",
+            "nusamed-qwen3-8b-v1-lora-f16.gguf": "bc74c352c6d4b372b4285132e05e772d03aa44e1859418210ff7a7742f6f123c",
+            "Modelfile": "ee206cd0558da952833335d80d623d30a2ac38cb9bd23b441ec89557421c7d75",
+        },
+        "files": {},
+    },
+    "fin": {
+        "repo_id": "ridloabelian/nusafin-qwen3-8b-lora",
+        "base_model": "Qwen/Qwen3-8B",
+        "gguf_repo_id": "ridloabelian/nusafin-qwen3-8b-gguf",
+        "lora_files": {
+            "adapter_model.safetensors": "39e9eefe44d96dff8d0011ae62458e3cf6e6d48da3687f99a55fefe3dd235b7f",
+            "adapter_config.json": "0b474d5b0638245b3eb22aac5cbd82da2c785282b7475d7ee9c97a81ea836f22",
+            "tokenizer.json": "fd9dcae7842989dbf9a4e401ef7e4780c8baae5e17174c6e345ef52f50f1422a",
+            "eval_metrics.json": "0f41f9c08ea38fa825005130c6ba0749ef8da09406bbbaf88328746d2a1509b5",
+        },
+        "gguf_files": {
+            "nusafin-qwen3-8b-v1-Q4_K_M.gguf": "5116ecb46f9446ac91e0cc76e3a69f7c4a339ce42da4e65f4d49751eefe8ee8d",
+            "nusafin-qwen3-8b-v1-lora-f16.gguf": "00e0472c81aced83a6d45149d32c5f3dbc561542dae0f4d0d2d62d4b2842179e",
+            "Modelfile": "6a8351f87de480707bb063878f2d1a6fc03a13e6bd574d37dab558310dba0dc8",
+        },
+        "files": {},
+    },
 }
 
 

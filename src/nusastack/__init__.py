@@ -1,4 +1,4 @@
-"""NusaStack v2.1: Zero-PyTorch Indonesian Sovereign AI SDK, OpenAI/MCP Server, Voice ASR/TTS, Dialects & Reasoning."""
+"""NusaStack v2.2: Zero-PyTorch Indonesian Sovereign AI SDK, OpenAI/MCP Server, Specialists, Voice & Dialects."""
 
 from __future__ import annotations
 
@@ -17,10 +17,21 @@ from .speak import (
     encode_wav_bytes,
     normalize_for_tts,
 )
+from .specialists import (
+    SPECIALIST_DOMAINS,
+    SPECIALIST_MODEL_SPECS,
+    NusaSpecialistAdvisor,
+    NusaVerticalRouter,
+    SpecialistConfig,
+    check_statutory_citations,
+    detect_medical_red_flags,
+    execute_readonly_sqlite,
+    validate_readonly_sql,
+)
 from .verifier import NusaVerifier, VerifierConfig
 from .voice import NusaVoiceASR, VoiceConfig, compute_log_mel
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 
 __all__ = [
     "__version__",
@@ -29,6 +40,8 @@ __all__ = [
     "PII_BIO_LABELS",
     "SUPPORTED_DOC_GENRES",
     "NUSADIALEK_VARIETIES",
+    "SPECIALIST_DOMAINS",
+    "SPECIALIST_MODEL_SPECS",
     "GuardConfig",
     "RetrieverConfig",
     "VerifierConfig",
@@ -38,6 +51,7 @@ __all__ = [
     "NormalizerConfig",
     "AgentConfig",
     "DialectConfig",
+    "SpecialistConfig",
     "NusaGuard",
     "NusaRetriever",
     "NusaCorpusIndex",
@@ -48,6 +62,8 @@ __all__ = [
     "IndonesianTTSNormalizer",
     "NusaAgentClient",
     "NusaDialekAdapter",
+    "NusaVerticalRouter",
+    "NusaSpecialistAdvisor",
     "NusaStackPipeline",
     "resolve_model_dir",
     "inspect_obfuscation",
@@ -57,4 +73,8 @@ __all__ = [
     "normalize_indonesian_currency",
     "parse_tool_calls",
     "detect_dialect_and_register",
+    "detect_medical_red_flags",
+    "check_statutory_citations",
+    "validate_readonly_sql",
+    "execute_readonly_sqlite",
 ]

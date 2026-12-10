@@ -1,0 +1,36 @@
+# Ollama Modelfile for NusaFin-8B v1.0 (Qwen3-8B Indonesian Finance, Accounting, Tax & Text-to-SQL)
+# 1-Click Run directly from Hugging Face Hub:
+#   ollama run hf.co/ridloabelian/nusafin-qwen3-8b-gguf:Q4_K_M
+
+FROM hf.co/ridloabelian/nusafin-qwen3-8b-gguf:Q4_K_M
+
+TEMPLATE """{{- if .Messages }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 -}}
+{{- if eq .Role "user" }}<|im_start|>user
+{{ .Content }}<|im_end|>
+{{ else if eq .Role "assistant" }}<|im_start|>assistant
+{{ .Content }}{{ if not $last }}<|im_end|>
+{{ end }}
+{{- end }}
+{{- if and $last (ne .Role "assistant") }}<|im_start|>assistant
+{{ end }}
+{{- end }}
+{{- else }}
+{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""
+
+SYSTEM """Anda adalah NusaFin-8B, asisten AI keuangan, akuntansi SAK EMKM, perpajakan UMKM (PP 55/2022, PPh 21 TER, PPh 23, PMK 131/2024 PPN 11/12 Coretax), rekonsiliasi QRIS/marketplace, analisis kredit KUR, dan SQLite Text-to-SQL berbahasa Indonesia. Selalu bernalar secara runtut dalam Bahasa Indonesia di dalam blok <think>...</think>, sajikan Pembahasan langkah demi langkah, sertakan blok ```sql ... ``` bila menjawab kueri SQL, dan akhiri dengan baris persis 'Jawaban Akhir: <jawaban>'. Jika angka keuangan atau kolom SQL yang diminta tidak tersedia pada data/skema, tolak berspekulasi dan akhiri dengan 'Jawaban Akhir: TIDAK DAPAT DITENTUKAN'."""
+
+PARAMETER temperature 0.2
+PARAMETER top_p 0.9
+PARAMETER num_ctx 8192
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"

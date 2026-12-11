@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "NusaStack v2.3 Indonesian Sovereign AI API",
-    "version": "2.3.0.dev0",
+    "version": "2.3.0",
     "description": "OpenAPI 3.1.0 Custom Tool specification for Dify covering all 14 NusaStack v2.3 roles: NusaDoc v3.0, NusaVoice, NusaSpeak TTS, TamengNusa Guard, NusaDialek-4B, NusaRAG, NusaVerif, and 8 Vertical Specialist Domains (/v1/specialists/route & /v1/specialists/consult for NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaCode-8B, NusaAgri-8B, NusaEdu-8B)."
   },
   "servers": [

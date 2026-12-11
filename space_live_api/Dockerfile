@@ -13,7 +13,7 @@ RUN useradd -m -u 1000 user \
 
 WORKDIR /home/user/app
 
-RUN pip install --no-cache-dir "https://github.com/ridloabelian/nusastack/archive/refs/heads/main.tar.gz"
+RUN pip install --no-cache-dir "nusastack==2.3.0"
 
 COPY --chown=user:user app.py ./app.py
 COPY --chown=user:user static ./static

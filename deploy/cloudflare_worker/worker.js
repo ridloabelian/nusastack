@@ -126,8 +126,11 @@ export const CATALOG = [
     hf_repo: "ridloabelian/nusacode-qwen3-8b-lora",
     gguf_repo: "ridloabelian/nusacode-qwen3-8b-gguf",
     ollama_command: "ollama run hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M",
-    gguf_sha256: {},
-    verified_benchmark: "WAVE5_PENDING_NUSACODE",
+    gguf_sha256: {
+      "nusacode-qwen3-8b-Q4_K_M.gguf": "bd0a4cf857f5dce1cbc88ea8de69f69bc23c08f7016cfb58533b306e9d5bc38f",
+      "nusacode-qwen3-8b-lora-f16.gguf": "18ad1665f44de8425c7ca9108039d7d3b4a8693cd9bb32881147663e9461d422",
+    },
+    verified_benchmark: "48.89% exec pass (+22.78 pp), 58.33% SQLite3 exec (+40.00 pp), 35.42% Python exec, 93.33% safety, 100% ID purity (n=360)",
   },
   {
     id: "nusaagri-8b",
@@ -140,8 +143,11 @@ export const CATALOG = [
     hf_repo: "ridloabelian/nusaagri-qwen3-8b-lora",
     gguf_repo: "ridloabelian/nusaagri-qwen3-8b-gguf",
     ollama_command: "ollama run hf.co/ridloabelian/nusaagri-qwen3-8b-gguf:Q4_K_M",
-    gguf_sha256: {},
-    verified_benchmark: "WAVE5_PENDING_NUSAAGRI",
+    gguf_sha256: {
+      "nusaagri-qwen3-8b-Q4_K_M.gguf": "1b1774876002dcf11ee9614bd19eb0f0190f2f04688a031a01e379eb018b9035",
+      "nusaagri-qwen3-8b-lora-f16.gguf": "658bf44be7d5374fa4a1a1be766c655106b1ec5327979cf1c00f5c67aa17f421",
+    },
+    verified_benchmark: "60.56% exact (+7.78 pp), 91.67% IPM JSON (+80.00 pp), 78.33% safety (+23.33 pp), 99.72% ID purity, 0% false abstention (n=360)",
   },
   {
     id: "nusadialek-4b",
@@ -170,8 +176,11 @@ export const CATALOG = [
     hf_repo: "ridloabelian/nusadoc-v3-qwen3-vl-8b-lora",
     gguf_repo: "ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf",
     ollama_command: "ollama run hf.co/ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf:Q4_K_M",
-    gguf_sha256: {},
-    verified_benchmark: "WAVE5_PENDING_NUSADOC_V3",
+    gguf_sha256: {
+      "nusadoc-v3-qwen3-vl-8b-Q4_K_M.gguf": "db5cd3933cc3c785f0b55ad9224327ca9e5245b9dd2c9f5cb54922b24d6bc8d7",
+      "mmproj-nusadoc-v3-qwen3-vl-8b-f16.gguf": "a9a73ff2bd14b64e3c80392e423c382896248c52578b5607598576c747b3a4a7",
+    },
+    verified_benchmark: "95.14% exact (+92.13 pp), 99.52% field acc, 99.31% line items across 12 genres (n=432; 99.31% clean, 96.53% stamp/skew, 89.58% camera)",
   },
   {
     id: "nusavoice-small-id",

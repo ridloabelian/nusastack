@@ -43,8 +43,17 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
         "repo_id": "ridloabelian/nusadoc-v3-qwen3-vl-8b-lora",
         "base_model": "Qwen/Qwen3-VL-8B-Instruct",
         "gguf_repo_id": "ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf",
-        "lora_files": {},
-        "gguf_files": {},
+        "lora_files": {
+            "adapter_model.safetensors": "0c279a45be1a31b60308d37877c223dab7940151096be269de4098b7b6503a18",
+            "adapter_config.json": "29bfe24cd6c3af5c49b0fc34076d6b535f2540470fabc3fe38ef5353494ed05e",
+            "tokenizer.json": "8579e1ca7cc5d82a9e0202eed555529996f4ffe7f563c2979a0290cf3db452d3",
+            "eval_metrics.json": "0e058f59a0969a08f38a8b26940a3d4a690068abeb577b0b44e5d1685c7b3c43",
+        },
+        "gguf_files": {
+            "nusadoc-v3-qwen3-vl-8b-Q4_K_M.gguf": "db5cd3933cc3c785f0b55ad9224327ca9e5245b9dd2c9f5cb54922b24d6bc8d7",
+            "mmproj-nusadoc-v3-qwen3-vl-8b-f16.gguf": "a9a73ff2bd14b64e3c80392e423c382896248c52578b5607598576c747b3a4a7",
+            "Modelfile": "391ae02f9f4caa418ec3bfe54852337d5a14faba612bf77c6ed1f109cdf702cc",
+        },
         "files": {},
     },
     "doc_v2": {
@@ -187,16 +196,34 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
         "repo_id": "ridloabelian/nusacode-qwen3-8b-lora",
         "base_model": "Qwen/Qwen3-8B",
         "gguf_repo_id": "ridloabelian/nusacode-qwen3-8b-gguf",
-        "lora_files": {},
-        "gguf_files": {},
+        "lora_files": {
+            "adapter_model.safetensors": "b3914efe9df848acaed5947f7688a60b88eeb02bf37b7f39793a424e8286f39f",
+            "adapter_config.json": "2e07fb92a1a53e815cc2f3bb47a1748396c61a421a3cd6de7a6d03cb697d3b03",
+            "tokenizer.json": "fd9dcae7842989dbf9a4e401ef7e4780c8baae5e17174c6e345ef52f50f1422a",
+            "eval_metrics.json": "447b03afb65604d9cab24d38f8033d5d1ae9ebbb04be44b90d5aba3204e57ba6",
+        },
+        "gguf_files": {
+            "nusacode-qwen3-8b-Q4_K_M.gguf": "bd0a4cf857f5dce1cbc88ea8de69f69bc23c08f7016cfb58533b306e9d5bc38f",
+            "nusacode-qwen3-8b-lora-f16.gguf": "18ad1665f44de8425c7ca9108039d7d3b4a8693cd9bb32881147663e9461d422",
+            "Modelfile": "93e58ddf7726dc5af25478155a84cf8d33aba23bb69389f74f1a4b1eb05b692a",
+        },
         "files": {},
     },
     "agri": {
         "repo_id": "ridloabelian/nusaagri-qwen3-8b-lora",
         "base_model": "Qwen/Qwen3-8B",
         "gguf_repo_id": "ridloabelian/nusaagri-qwen3-8b-gguf",
-        "lora_files": {},
-        "gguf_files": {},
+        "lora_files": {
+            "adapter_model.safetensors": "fdaa53d9387f93903014d0af0643ee0f874c23c1d90b1441bd6aff12b5d19c06",
+            "adapter_config.json": "9b19a8a578440c02307d331cef19713047ce27916abd6dc6dfd02e4452687f2c",
+            "tokenizer.json": "fd9dcae7842989dbf9a4e401ef7e4780c8baae5e17174c6e345ef52f50f1422a",
+            "eval_metrics.json": "37836788842eb174fd32fc4f7ce86db3b0b5cc7d43279ace8210e98f0ef57b27",
+        },
+        "gguf_files": {
+            "nusaagri-qwen3-8b-Q4_K_M.gguf": "1b1774876002dcf11ee9614bd19eb0f0190f2f04688a031a01e379eb018b9035",
+            "nusaagri-qwen3-8b-lora-f16.gguf": "658bf44be7d5374fa4a1a1be766c655106b1ec5327979cf1c00f5c67aa17f421",
+            "Modelfile": "e4ec058926ae026ecf86e0daa573fa8ebecee552a5215c6048b8ac12d36f183c",
+        },
         "files": {},
     },
 }

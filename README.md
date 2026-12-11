@@ -56,7 +56,7 @@
 
 | Proyek | Model & Evaluasi Unseen | Hasil Base | Hasil Fine-Tuned / ONNX | Peningkatan Kunci |
 | --- | --- | --- | --- | --- |
-| **NusaDoc v3.0** | `Qwen3-VL-8B` LoRA & GGUF (`n = 432` × `12` genre) | `[WAVE5_PENDING]` | **`[WAVE5_PENDING]`** | `[WAVE5_PENDING]` *(v2.0 baseline: `73.46% -> 80.86%` exact / `97.81%` field)* |
+| **NusaDoc v3.0** | `Qwen3-VL-8B` LoRA & Multimodal GGUF (`n = 432` × `12` genre) | `3.01%` exact / `70.91%` field | **`95.14%`** exact / **`99.52%`** field | `+92.13 pp` exact, `99.31%` line items, New-3 `97.22%` (`99.31%` clean, `89.58%` camera; `Q4_K_M` + `mmproj-f16`) |
 | **NusaVoice v1.0** | `whisper-small` `QUInt8` ONNX (`n = 560` klip + `200` FLEURS) | `53.98%` WER / `7.54%` ITN | **`17.41%`** WER / **`91.65%`** ITN | Telepon UMKM **`99.24%`** entity ITN recall (`93.5 + 300.23 MB`) |
 | **NusaSpeak v1.0** | `SpeechT5` + `HiFi-GAN` ONNX (`n = 300`, `whisper-small` RT) | `64.61%` WER / `22.86%` CER / `4.94%` Ent | **`33.73%`** WER / **`17.33%`** CER / **`33.37%`** Ent | `-30.88 pp` WER, `6.76×` entity recall, FLEURS `8.29%` CER, CPU RTF `0.9829` |
 | **TamengNusa v1.0** | `mmBERT` Guard ONNX (`135.11 MB`) + Qwen3-4B Judge | — / `0.2467` | **`0.9756`** Macro-F1 (`0.9967` LLM) | `1.000` Judol F1 held-out + `0.9187` PII Micro-F1 adversarial |
@@ -67,8 +67,8 @@
 | **NusaHukum-8B v1.0** | `Qwen3-8B` LoRA / Standalone `Q4_K_M` (`n = 360`, 6 domain hukum) | `37.50%` exact / `0.00%` ID purity | **`68.61%`** exact / **`99.72%`** ID purity | `+31.11 pp` akurasi (`96.67%` UU-PDP), Fake-Pasal Reject **`97.78%`**, `0.00%` drift |
 | **NusaMed-8B v1.0** | `Qwen3-8B` LoRA / Standalone `Q4_K_M` (`n = 360`, 6 domain klinis) | `29.17%` exact / `66.67%` IGD recall | **`75.83%`** exact / **`100.00%`** IGD recall | `+46.66 pp` akurasi, Safety Abstention `0.00% -> 93.33%`, ID Purity **`99.17%`** |
 | **NusaFin-8B v1.0** | `Qwen3-8B` LoRA / Standalone `Q4_K_M` (`n = 360`, `sqlite3` exec) | `13.89%` exact / `0.00%` SQL exec | **`63.06%`** exact / **`66.67%`** SQL exec | `+49.17 pp` akurasi, Fraud/OJK Abstain **`100.00%`**, ID Purity **`100.00%`** |
-| **NusaCode-8B v1.0** | `Qwen3-8B` LoRA / Standalone `Q4_K_M` (`n = 360`, 6 domain dev) | `[WAVE5_PENDING]` | **`[WAVE5_PENDING]`** | `[WAVE5_PENDING]` |
-| **NusaAgri-8B v1.0** | `Qwen3-8B` LoRA / Standalone `Q4_K_M` (`n = 360`, 6 domain agri) | `[WAVE5_PENDING]` | **`[WAVE5_PENDING]`** | `[WAVE5_PENDING]` |
+| **NusaCode-8B v1.0** | `Qwen3-8B` LoRA / Standalone `Q4_K_M` (`n = 360`, 6 domain dev) | `26.11%` exec / `18.33%` SQL | **`48.89%`** exec / **`58.33%`** SQL | `+22.78 pp` exec, `+25.42 pp` Python (`35.42%`), `100.0%` ID purity, `0.00%` drift *(safety `98.33% -> 93.33%`)* |
+| **NusaAgri-8B v1.0** | `Qwen3-8B` LoRA / Standalone `Q4_K_M` (`n = 360`, 6 domain agri) | `52.78%` exact / `11.67%` IPM JSON | **`60.56%`** exact / **`91.67%`** IPM JSON | `+80.00 pp` IPM JSON, `+23.33 pp` safety (`78.33%`), `99.72%` ID purity, `0%` false abstention *(pupuk `83.33% -> 35.00%`)* |
 | **NusaVerif v1.0** | `mmBERT` Span Detector `C5` ONNX (`255.71 MB`) | `0.1616` Span-F1 | **`0.9824`** Span-F1 (`0.0000` drop) | Konteks `<=2048` tok; `97.75%–98.24%` Span-F1 (`543.99 ms` CPU) |
 
 ---

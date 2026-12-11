@@ -315,7 +315,7 @@ def _build_fake_speak_tts(speak_dir: Path) -> NusaSpeakTTS:
 
 class TestNusaStackV2Unit(unittest.TestCase):
     def test_version_2_3(self) -> None:
-        self.assertTrue(__version__.startswith("2.3.0"), __version__)
+        self.assertEqual(__version__, "2.3.0")
 
     def test_registry_14_models_sha256_pins(self) -> None:
         expected_roles = {
@@ -340,12 +340,14 @@ class TestNusaStackV2Unit(unittest.TestCase):
             self.assertTrue(MODEL_SPECS[role]["files"], f"Missing pinned files for {role}")
             for sha in MODEL_SPECS[role]["files"].values():
                 self.assertEqual(len(sha), 64)
-        for role in ("agent", "edu", "dialect", "hukum", "med", "fin"):
+        for role in ("agent", "edu", "dialect", "hukum", "med", "fin", "code", "agri", "doc"):
             self.assertIn("gguf_files", MODEL_SPECS[role])
+            self.assertTrue(MODEL_SPECS[role]["gguf_files"], f"Missing pinned GGUF files for {role}")
             for sha in MODEL_SPECS[role]["gguf_files"].values():
                 self.assertEqual(len(sha), 64)
-        for role in ("edu", "dialect", "hukum", "med", "fin"):
+        for role in ("edu", "dialect", "hukum", "med", "fin", "code", "agri", "doc"):
             self.assertIn("lora_files", MODEL_SPECS[role])
+            self.assertTrue(MODEL_SPECS[role]["lora_files"], f"Missing pinned LoRA files for {role}")
             for sha in MODEL_SPECS[role]["lora_files"].values():
                 self.assertEqual(len(sha), 64)
 

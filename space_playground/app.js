@@ -1,4 +1,4 @@
-/* NusaStack v2.2 — Unified Lazy-WASM Browser Pipeline (12-Model Ecosystem) */
+/* NusaStack v2.3 — Unified Lazy-WASM Browser Pipeline (14-Model Ecosystem) */
 (function () {
   "use strict";
 
@@ -791,6 +791,12 @@
 
   function routeVerticalDomain(query) {
     const q = (query || "").toLowerCase();
+    if (/(python|fastapi|javascript|typescript|hmac-sha256|crc-16|emvco|bi-snap|satusehat|fhir|vclaim|sql injection|xss|verify=false|script|parser|dockerfile|webhook)/i.test(q)) {
+      return { domain: "code", model: "nusacode-8b", note: "GovTech & UU-PDP Code Security Guard" };
+    }
+    if (/(wereng|pht\b|ipm\b|pestisida|pupuk|urea|npk|dolomit|irigasi|bioflok|vaname|fcr\b|tambak|bmkg|nelayan|wppnri|gabah|gkp\b|gkg\b|bulog|bapanas|paraquat|endosulfan)/i.test(q)) {
+      return { domain: "agri", model: "nusaagri-8b", note: "Kementan/KKP Agri & Maritime Safety Guard" };
+    }
     if (/(nyeri dada|sesak napas|mulut mencong|bicara pelo|gawat darurat|igd|bpjs|puskesmas|dosis|bpom|paracetamol)/i.test(q)) {
       return { domain: "med", model: "nusamed-8b", note: /(nyeri dada|sesak napas|mulut mencong|bicara pelo)/i.test(q) ? "GAWAT_DARURAT_IGD Alert" : "Klinis / BPJS Guard" };
     }
@@ -844,7 +850,7 @@
     badge.textContent = modeLabel;
     badge.className = "stage-pill ok";
 
-    const routeHtml = `<p><strong>Vertical Router v2.2:</strong> <code>${escHtml(route.domain)}</code> → <code>${escHtml(route.model)}</code> (${escHtml(route.note)})</p>`;
+    const routeHtml = `<p><strong>Vertical Router v2.3:</strong> <code>${escHtml(route.domain)}</code> → <code>${escHtml(route.model)}</code> (${escHtml(route.note)})</p>`;
     const curHtml = currencies.length
       ? `<p><strong>Normalisasi IDR:</strong> ${currencies.map((c) => `<code>${escHtml(c.raw)}</code> → <code>Rp ${c.idr.toLocaleString("id-ID")}</code>`).join(", ")}</p>`
       : "";
@@ -952,7 +958,7 @@
           $("stage3-badge").textContent = "NO ANSWER";
           $("stage3-output").textContent = "Masukkan jawaban kandidat untuk diaudit NusaVerif.";
         }
-        setStatus(`Full Cascade v2.2 selesai dalam ${(performance.now() - tStart).toFixed(0)} ms.`, "ready");
+        setStatus(`Full Cascade v2.3 selesai dalam ${(performance.now() - tStart).toFixed(0)} ms.`, "ready");
       } else if (mode === "retrieve") {
         const t1 = performance.now();
         const hits = await runRetrieve(query, docs, dim);

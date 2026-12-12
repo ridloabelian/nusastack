@@ -171,14 +171,35 @@ def _extract_embedded_context(messages: list[dict[str, Any]]) -> str:
     return "\n\n".join(chunks)
 
 
+AGENT_TIER_SPECS: dict[str, dict[str, str]] = {
+    "4b": {
+        "role": "agent",
+        "openai_id": "nusaagent-4b",
+        "adapter_repo": "ridloabelian/nusaagent-qwen3-4b-lora",
+        "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+        "gguf_repo": "ridloabelian/nusaagent-qwen3-4b-gguf",
+        "ollama_model": "hf.co/ridloabelian/nusaagent-qwen3-4b-gguf:Q4_K_M",
+    },
+    "8b": {
+        "role": "agent_8b",
+        "openai_id": "nusaagent-8b-v2",
+        "adapter_repo": "ridloabelian/nusaagent-v2-qwen3-8b-lora",
+        "base_model": "Qwen/Qwen3-8B",
+        "gguf_repo": "ridloabelian/nusaagent-v2-qwen3-8b-gguf",
+        "ollama_model": "hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M",
+    },
+}
+
+
 @dataclass
 class AgentConfig:
     """Configuration for `NusaAgentClient`."""
 
     endpoint_url: str | None = None
     model: str = "nusaagent"
-    adapter_repo: str = "ridloabelian/nusaagent-qwen3-4b-lora"
-    base_model: str = "Qwen/Qwen3-4B-Instruct-2507"
+    tier: str = "4b"  # "4b" (edge) | "8b" (NusaAgent-8B v2.0 orchestrator)
+    adapter_repo: str | None = None
+    base_model: str | None = None
     model_dir: str | Path | None = None
     mode: str = "auto"  # "auto" | "http" | "local" | "fallback"
     allow_fallback: bool = True
@@ -189,6 +210,15 @@ class AgentConfig:
     device: str = "auto"
 
     def __post_init__(self) -> None:
+        if self.model in ("nusaagent-8b-v2", "nusaagent-8b", "agent_8b") or str(self.tier).lower() == "8b":
+            self.tier = "8b"
+        else:
+            self.tier = "4b"
+        tier_spec = AGENT_TIER_SPECS[self.tier]
+        if self.adapter_repo is None:
+            self.adapter_repo = tier_spec["adapter_repo"]
+        if self.base_model is None:
+            self.base_model = tier_spec["base_model"]
         if self.endpoint_url is None:
             self.endpoint_url = os.environ.get(
                 "NUSASTACK_AGENT_URL",

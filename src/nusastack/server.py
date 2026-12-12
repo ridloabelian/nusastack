@@ -1,4 +1,4 @@
-"""Zero-dependency stdlib OpenAI-compatible HTTP REST + MCP JSON-RPC 2.0 server for NusaStack v2.3."""
+"""Zero-dependency stdlib OpenAI-compatible HTTP REST + MCP JSON-RPC 2.0 server for NusaStack v2.4."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ SERVER_VERSION = __version__
 OPENAI_MODELS: list[dict[str, Any]] = [
     {"id": "nusastack-rag", "object": "model", "created": 1735689600, "owned_by": "nusastack"},
     {"id": "nusaagent-4b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
+    {"id": "nusaagent-8b-v2", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusaedu-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusahukum-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
     {"id": "nusamed-8b", "object": "model", "created": 1735689600, "owned_by": "ridloabelian"},
@@ -134,7 +135,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "nusastack_agent_chat",
-        "description": "Run guarded OpenAI-compatible NusaAgent/NusaEdu chat with optional RAG retrieval, tool definitions, and NusaVerif audit.",
+        "description": "Run guarded OpenAI-compatible NusaAgent-4B / NusaAgent-8B v2.0 / NusaEdu chat with optional RAG retrieval, tool definitions, and NusaVerif audit.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -180,20 +181,21 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "nusastack_route_domain",
-        "description": "Classify an Indonesian query across all 8 vertical specialist domains (general, edu, hukum, med, fin, code, agri, dialect) and select the target NusaStack model.",
+        "description": "Classify an Indonesian query across all 8 vertical specialist domains (general, edu, hukum, med, fin, code, agri, dialect) and select the target NusaStack model (including NusaAgent-4B edge vs NusaAgent-8B v2.0 orchestrator).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Indonesian user query to route."},
                 "dialect_hint": {"type": "string"},
                 "has_sql_schema": {"type": "boolean", "default": False},
+                "prefer_8b": {"type": "boolean"},
             },
             "required": ["query"],
         },
     },
     {
         "name": "nusastack_specialist_consult",
-        "description": "Consult vertical Indonesian specialists (NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaCode-8B, NusaAgri-8B, NusaEdu-8B, NusaDialek-4B, NusaAgent-4B) with IGD red-flag, statutory citation, read-only SQLite, GovTech CoreTax/QRIS/SATUSEHAT code safety & Kementan/KKP agri safety guards.",
+        "description": "Consult vertical Indonesian specialists (NusaHukum-8B, NusaMed-8B, NusaFin-8B, NusaCode-8B v2.0, NusaAgri-8B v2.0, NusaEdu-8B, NusaDialek-4B, NusaAgent-4B, NusaAgent-8B v2.0) with IGD red-flag, statutory citation, read-only SQLite, GovTech CoreTax/QRIS/SATUSEHAT code safety & Kementan/KKP agri safety guards.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -205,6 +207,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "sql_seed": {"type": "string"},
                 "dialect_hint": {"type": "string"},
                 "execute_sql": {"type": "boolean", "default": False},
+                "model_tier": {"type": "string", "enum": ["auto", "4b", "8b"], "default": "auto"},
                 "guard": {"type": "boolean", "default": False},
                 "redact_pii": {"type": "boolean", "default": True},
                 "top_k": {"type": "integer", "default": 3},
@@ -423,10 +426,12 @@ def _run_specialist_route(pipeline: NusaStackPipeline, body: dict[str, Any]) -> 
     query = str(body.get("query") or "")
     dialect_hint = body.get("dialect_hint")
     has_sql_schema = bool(body.get("has_sql_schema", False) or body.get("sql_schema"))
+    prefer_8b = body.get("prefer_8b")
     return pipeline.specialists.route(
         query,
         dialect_hint=str(dialect_hint) if dialect_hint else None,
         has_sql_schema=has_sql_schema,
+        prefer_8b=bool(prefer_8b) if prefer_8b is not None else None,
     )
 
 
@@ -441,6 +446,8 @@ def _run_specialist_consult(pipeline: NusaStackPipeline, body: dict[str, Any]) -
     sql_seed = body.get("sql_seed")
     dialect_hint = body.get("dialect_hint")
     execute_sql = bool(body.get("execute_sql", False))
+    prefer_8b = body.get("prefer_8b")
+    model_tier = str(body.get("model_tier") or "auto")
     redact_pii = bool(body.get("redact_pii", True))
     use_guard = bool(body.get("guard", False)) or pipeline._guard is not None
 
@@ -478,6 +485,8 @@ def _run_specialist_consult(pipeline: NusaStackPipeline, body: dict[str, Any]) -
         sql_seed=str(sql_seed) if sql_seed else None,
         dialect_hint=str(dialect_hint) if dialect_hint else None,
         execute_sql=execute_sql,
+        prefer_8b=bool(prefer_8b) if prefer_8b is not None else None,
+        model_tier=model_tier,
     )
     res["status"] = "ok"
     res["guard_input"] = guard_in

@@ -1,9 +1,9 @@
-"""NusaStack v2.3: Zero-PyTorch 14-Model Indonesian Sovereign AI SDK, OpenAI/MCP Server, Specialists, Voice & Dialects."""
+"""NusaStack v2.4: Zero-PyTorch 15-Model Indonesian Sovereign AI SDK, OpenAI/MCP Server, Specialists, Voice & Dialects."""
 
 from __future__ import annotations
 
 from ._version import __version__
-from .agent import AgentConfig, NusaAgentClient, normalize_indonesian_currency, parse_tool_calls
+from .agent import AGENT_TIER_SPECS, AgentConfig, NusaAgentClient, normalize_indonesian_currency, parse_tool_calls
 from .dialect import DialectConfig, NUSADIALEK_VARIETIES, NusaDialekAdapter, detect_dialect_and_register
 from .doc_client import DocConfig, NusaDocExtractor, SUPPORTED_DOC_GENRES
 from .guard import GuardConfig, NusaGuard, PII_BIO_LABELS, THREAT_LABELS, inspect_obfuscation
@@ -19,6 +19,7 @@ from .speak import (
     normalize_for_tts,
 )
 from .specialists import (
+    AGENT_8B_SPEC,
     SPECIALIST_DOMAINS,
     SPECIALIST_MODEL_SPECS,
     NusaSpecialistAdvisor,
@@ -37,6 +38,8 @@ from .voice import NusaVoiceASR, VoiceConfig, compute_log_mel
 __all__ = [
     "__version__",
     "MODEL_SPECS",
+    "AGENT_TIER_SPECS",
+    "AGENT_8B_SPEC",
     "THREAT_LABELS",
     "PII_BIO_LABELS",
     "SUPPORTED_DOC_GENRES",

@@ -1,4 +1,4 @@
-"""CLI quickstart project scaffolding (`nusastack init`) and diagnostics (`nusastack doctor`)."""
+"""CLI quickstart project scaffolding (`nusastack init`), cross-platform bundler (`nusastack bundle`), and diagnostics (`nusastack doctor`)."""
 
 from __future__ import annotations
 
@@ -18,8 +18,23 @@ from .registry import MODEL_SPECS, verify_directory_checksums
 from .specialists import SPECIALIST_DOMAINS
 
 INIT_PRESETS: tuple[str, ...] = ("umkm", "govtech", "agri", "developer", "full")
+BUNDLE_PROFILES: tuple[str, ...] = ("edge", "umkm", "govtech", "agri", "developer", "full")
+BUNDLE_OS_TARGETS: tuple[str, ...] = ("linux", "macos", "windows", "all")
 
 PRESET_SPECS: dict[str, dict[str, Any]] = {
+    "edge": {
+        "title": "NusaStack Edge 4B Sovereign Stack",
+        "description": "Low-footprint edge stack with NusaAgent-4B, NusaDialek-4B, and zero-PyTorch ONNX Guard/RAG/Verif/Voice.",
+        "ollama_models": [
+            "hf.co/ridloabelian/nusaagent-qwen3-4b-gguf:Q4_K_M",
+            "hf.co/ridloabelian/nusadialek-qwen3-4b-gguf:Q4_K_M",
+        ],
+        "default_agent_model": "hf.co/ridloabelian/nusaagent-qwen3-4b-gguf:Q4_K_M",
+        "demo_queries": [
+            ("general", "Ringkas kebijakan retensi data UU PDP 27/2022 untuk kasir toko."),
+            ("dialect", "Punten kang, sabaraha regane ongkir dina basa Sunda?"),
+        ],
+    },
     "umkm": {
         "title": "UMKM Sovereign AI Assistant",
         "description": "UMKM customer service, QRIS & PPh 55/2022 finance, 8 regional dialects, and UU-PDP PII redaction.",
@@ -42,6 +57,7 @@ PRESET_SPECS: dict[str, dict[str, Any]] = {
             "hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M",
             "hf.co/ridloabelian/nusamed-qwen3-8b-gguf:Q4_K_M",
             "hf.co/ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf:Q4_K_M",
+            "hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M",
         ],
         "default_agent_model": "hf.co/ridloabelian/nusahukum-qwen3-8b-gguf:Q4_K_M",
         "demo_queries": [
@@ -68,20 +84,22 @@ PRESET_SPECS: dict[str, dict[str, Any]] = {
         "description": "CoreTax e-Faktur XML, QRIS EMVCo CRC-16, BI-SNAP HMAC-SHA256, SATUSEHAT FHIR, UU-PDP bugfix patches, and read-only SQLite analytics.",
         "ollama_models": [
             "hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M",
+            "hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M",
             "hf.co/ridloabelian/nusaagent-qwen3-4b-gguf:Q4_K_M",
             "hf.co/ridloabelian/nusafin-qwen3-8b-gguf:Q4_K_M",
         ],
-        "default_agent_model": "hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M",
+        "default_agent_model": "hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M",
         "demo_queries": [
             ("code", "Implementasikan fungsi Python checksum CRC-16/CCITT QRIS EMVCo dan HMAC-SHA256 BI-SNAP."),
             ("code", "Perbaiki bug SQL injection pada query CoreTax NPWP 16 digit dan nonaktifkan verify=False."),
         ],
     },
     "full": {
-        "title": "Full 14-Model NusaStack Sovereign AI Ecosystem",
-        "description": "Complete 14-model sovereign Indonesian stack covering OCR, Voice ASR/TTS, Guard, 8 Dialects, 8K RAG, All 8 Vertical Specialists, and Hallucination Verifier.",
+        "title": "Full 15-Model NusaStack Sovereign AI Ecosystem",
+        "description": "Complete 15-model sovereign Indonesian stack covering OCR, Voice ASR/TTS, Guard, 8 Dialects, 8K RAG, NusaAgent-4B & NusaAgent-8B v2.0, All 8 Vertical Specialists, and Hallucination Verifier.",
         "ollama_models": [
             "hf.co/ridloabelian/nusaagent-qwen3-4b-gguf:Q4_K_M",
+            "hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M",
             "hf.co/ridloabelian/nusaedu-qwen3-8b-gguf:Q4_K_M",
             "hf.co/ridloabelian/nusadialek-qwen3-4b-gguf:Q4_K_M",
             "hf.co/ridloabelian/nusahukum-qwen3-8b-gguf:Q4_K_M",
@@ -195,7 +213,7 @@ echo "[nusastack:{preset}] All preset GGUF models pulled successfully."
 
 
 def _render_env_example(preset: str, spec: dict[str, Any]) -> str:
-    return f"""# NusaStack v2.3 configuration ({preset} preset)
+    return f"""# NusaStack v2.4 configuration ({preset} preset)
 NUSASTACK_PRESET={preset}
 NUSASTACK_HOST=0.0.0.0
 NUSASTACK_PORT=8765
@@ -305,7 +323,7 @@ curl -fsS http://127.0.0.1:8765/health
 
 def scaffold_project(preset: str, out_dir: str | Path) -> dict[str, Any]:
     """Scaffold a complete preset starter project directory and return created file metadata."""
-    if preset not in PRESET_SPECS:
+    if preset not in INIT_PRESETS:
         raise ValueError(f"Unknown preset {preset!r}; expected one of {INIT_PRESETS}")
 
     spec = PRESET_SPECS[preset]
@@ -331,6 +349,252 @@ def scaffold_project(preset: str, out_dir: str | Path) -> dict[str, Any]:
     return {
         "ok": True,
         "preset": preset,
+        "title": spec["title"],
+        "out_dir": str(target),
+        "files": written,
+        "ollama_models": list(spec["ollama_models"]),
+    }
+
+
+def _render_install_sh(profile: str, spec: dict[str, Any], target_os: str) -> str:
+    models_lines = "\n".join(f'  "{m}"' for m in spec["ollama_models"])
+    os_hint = "macOS (Homebrew)" if target_os == "macos" else "Linux / macOS"
+    return f"""#!/usr/bin/env bash
+set -euo pipefail
+
+# One-click NusaStack v{__version__} installer ({os_hint}) for profile: {profile}
+DRY_RUN=0
+SKIP_DOCKER=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    --skip-docker) SKIP_DOCKER=1 ;;
+  esac
+done
+
+SCRIPT_DIR="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+MODELS=(
+{models_lines}
+)
+
+run_cmd() {{
+  if [ "$DRY_RUN" -eq 1 ]; then
+    echo "[dry-run] $*"
+  else
+    "$@"
+  fi
+}}
+
+echo "[nusastack:{profile}] Setting up NusaStack v{__version__} ({os_hint})..."
+if [ ! -f ".env" ] && [ -f ".env.example" ]; then
+  run_cmd cp .env.example .env
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+  run_cmd python3 -m pip install --upgrade nusastack
+  run_cmd python3 -m nusastack.cli doctor
+else
+  echo "Warning: python3 not found; skipping pip install nusastack."
+fi
+
+if ! command -v ollama >/dev/null 2>&1; then
+  if [ "$(uname -s)" = "Darwin" ] && command -v brew >/dev/null 2>&1; then
+    echo "[nusastack:{profile}] Installing Ollama via Homebrew..."
+    run_cmd brew install ollama
+  elif [ "$(uname -s)" = "Linux" ] && command -v curl >/dev/null 2>&1; then
+    echo "[nusastack:{profile}] Installing Ollama via official Linux install script..."
+    if [ "$DRY_RUN" -eq 1 ]; then
+      echo "[dry-run] curl -fsSL https://ollama.com/install.sh | sh"
+    else
+      curl -fsSL https://ollama.com/install.sh | sh
+    fi
+  fi
+fi
+
+if [ "$SKIP_DOCKER" -eq 0 ] && command -v docker >/dev/null 2>&1; then
+  echo "[nusastack:{profile}] Starting Docker Compose stack (ollama + ghcr.io/ridloabelian/nusastack:latest)..."
+  run_cmd docker compose up -d
+fi
+
+if command -v ollama >/dev/null 2>&1; then
+  for model in "${{MODELS[@]}}"; do
+    echo "[nusastack:{profile}] Pulling $model..."
+    run_cmd ollama pull "$model"
+  done
+elif [ "$SKIP_DOCKER" -eq 0 ] && command -v docker >/dev/null 2>&1; then
+  for model in "${{MODELS[@]}}"; do
+    echo "[nusastack:{profile}] Pulling $model via docker compose exec ollama..."
+    run_cmd docker compose exec -T ollama ollama pull "$model"
+  done
+fi
+
+echo "[nusastack:{profile}] Setup complete. Health check: curl -fsS http://127.0.0.1:8765/health"
+"""
+
+
+def _render_install_ps1(profile: str, spec: dict[str, Any]) -> str:
+    models_ps = ",\n".join(f'    "{m}"' for m in spec["ollama_models"])
+    return f"""# One-click NusaStack v{__version__} Windows PowerShell installer for profile: {profile}
+param(
+    [switch]$DryRun,
+    [switch]$SkipDocker
+)
+
+$ErrorActionPreference = "Stop"
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $ScriptDir
+
+$Models = @(
+{models_ps}
+)
+
+function Invoke-Step {{
+    param([string]$Label, [scriptblock]$Action)
+    Write-Host "[nusastack:{profile}] $Label"
+    if ($DryRun) {{
+        Write-Host "[dry-run] $($Action.ToString().Trim())"
+    }} else {{
+        & $Action
+    }}
+}}
+
+if ((Test-Path ".env.example") -and -not (Test-Path ".env")) {{
+    Invoke-Step "Creating .env from .env.example" {{ Copy-Item ".env.example" ".env" }}
+}}
+
+if (Get-Command python -ErrorAction SilentlyContinue) {{
+    Invoke-Step "Installing/upgrading nusastack SDK" {{ python -m pip install --upgrade nusastack }}
+    Invoke-Step "Running nusastack doctor" {{ python -m nusastack.cli doctor }}
+}} elseif (Get-Command py -ErrorAction SilentlyContinue) {{
+    Invoke-Step "Installing/upgrading nusastack SDK" {{ py -3 -m pip install --upgrade nusastack }}
+    Invoke-Step "Running nusastack doctor" {{ py -3 -m nusastack.cli doctor }}
+}} else {{
+    Write-Warning "Python 3.10+ not found on PATH. Install Python or Docker Desktop first."
+}}
+
+if (-not (Get-Command ollama -ErrorAction SilentlyContinue) -and (Get-Command winget -ErrorAction SilentlyContinue)) {{
+    Invoke-Step "Installing Ollama via winget" {{ winget install --id Ollama.Ollama -e --accept-source-agreements --accept-package-agreements }}
+}}
+
+if (-not $SkipDocker -and (Get-Command docker -ErrorAction SilentlyContinue)) {{
+    Invoke-Step "Starting Docker Compose stack" {{ docker compose up -d }}
+}}
+
+if (Get-Command ollama -ErrorAction SilentlyContinue) {{
+    foreach ($m in $Models) {{
+        Invoke-Step "Pulling $m via ollama" {{ ollama pull $m }}
+    }}
+}} elseif (-not $SkipDocker -and (Get-Command docker -ErrorAction SilentlyContinue)) {{
+    foreach ($m in $Models) {{
+        Invoke-Step "Pulling $m via docker compose exec ollama" {{ docker compose exec -T ollama ollama pull $m }}
+    }}
+}}
+
+Write-Host "[nusastack:{profile}] Bundle setup complete. Verify: Invoke-RestMethod http://127.0.0.1:8765/health"
+"""
+
+
+def _render_bundle_mcp_json(profile: str, spec: dict[str, Any]) -> str:
+    payload = {
+        "schema_version": __version__,
+        "profile": profile,
+        "default_agent_model": spec["default_agent_model"],
+        "mcpServers": {
+            "nusastack-local": {
+                "command": "nusastack",
+                "args": ["serve", "--host", "127.0.0.1", "--port", "8765"],
+                "url": "http://127.0.0.1:8765/mcp",
+            },
+            "nusastack-edge": {
+                "url": "https://nusastack-edge-api.ridloabelian.workers.dev/mcp",
+                "transport": "streamable-http",
+            },
+        },
+        "ides": {
+            "claude_desktop": "Copy mcpServers into claude_desktop_config.json (via mcp-remote for HTTP)",
+            "cursor": "Copy mcpServers into ~/.cursor/mcp.json",
+            "vscode_mcp": "Copy into .vscode/mcp.json under 'servers'",
+            "antigravity_cli": "Register in ~/.gemini/config/mcp_config.json",
+        },
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+
+
+def _render_bundle_readme(profile: str, spec: dict[str, Any], target_os: str) -> str:
+    model_bullets = "\n".join(f"- `ollama run {m}`" for m in spec["ollama_models"])
+    return f"""# NusaStack One-Click Bundle — `{profile}` ({spec["title"]})
+
+{spec["description"]}
+
+Generated by `nusastack bundle --profile {profile} --os {target_os}` (`nusastack v{__version__}`).
+
+## Quick Launch
+
+### Linux / macOS
+```bash
+bash install.sh --dry-run
+bash install.sh
+```
+
+### Windows PowerShell
+```powershell
+.\\install.ps1 -DryRun
+.\\install.ps1
+```
+
+## Included Files
+- `docker-compose.yml` — Ollama + `ghcr.io/ridloabelian/nusastack:latest` (`:8765`)
+- `.env.example` — Environment configuration
+- `mcp_clients_bundle.json` — Ready-to-use MCP configs for Claude Desktop, Cursor, VS Code & Antigravity CLI
+- `demo_app.py` — Offline-safe Python SDK smoke test
+- `install.sh` / `install.ps1` — One-click cross-platform setup scripts (per `--os {target_os}`)
+
+## Profile Models
+{model_bullets}
+"""
+
+
+def generate_bundle(
+    profile: str = "umkm",
+    target_os: str = "all",
+    out_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Generate a one-click cross-platform (Linux/macOS/Windows) Ollama + Docker + MCP setup bundle."""
+    if profile not in BUNDLE_PROFILES:
+        raise ValueError(f"Unknown bundle profile {profile!r}; expected one of {BUNDLE_PROFILES}")
+    if target_os not in BUNDLE_OS_TARGETS:
+        raise ValueError(f"Unknown OS target {target_os!r}; expected one of {BUNDLE_OS_TARGETS}")
+
+    spec = PRESET_SPECS[profile]
+    target = Path(out_dir or f"./nusastack-bundle-{profile}").expanduser().resolve()
+    target.mkdir(parents=True, exist_ok=True)
+
+    files_map: dict[str, str] = {
+        "docker-compose.yml": _render_docker_compose(profile, spec),
+        ".env.example": _render_env_example(profile, spec),
+        "demo_app.py": _render_demo_app(profile, spec),
+        "mcp_clients_bundle.json": _render_bundle_mcp_json(profile, spec),
+        "README.md": _render_bundle_readme(profile, spec, target_os),
+    }
+    if target_os in ("linux", "macos", "all"):
+        files_map["install.sh"] = _render_install_sh(profile, spec, target_os)
+    if target_os in ("windows", "all"):
+        files_map["install.ps1"] = _render_install_ps1(profile, spec)
+
+    written: list[str] = []
+    for rel, content in files_map.items():
+        path = target / rel
+        path.write_text(content, encoding="utf-8")
+        if rel.endswith(".sh"):
+            path.chmod(0o755)
+        written.append(str(path))
+
+    return {
+        "ok": True,
+        "profile": profile,
+        "os": target_os,
         "title": spec["title"],
         "out_dir": str(target),
         "files": written,
@@ -434,6 +698,7 @@ def run_doctor(ollama_timeout: float = 1.5) -> dict[str, Any]:
         "voice",
         "speak",
         "agent",
+        "agent_8b",
         "edu",
         "dialect",
         "hukum",
@@ -443,6 +708,11 @@ def run_doctor(ollama_timeout: float = 1.5) -> dict[str, Any]:
         "agri",
     }
     missing_roles = sorted(expected_core_roles - set(MODEL_SPECS.keys()))
+    pending_wave6_roles = sorted(
+        role
+        for role, spec in MODEL_SPECS.items()
+        if str(spec.get("wave6_status", "")).startswith("WAVE6_PENDING")
+    )
     registry_ok = (
         not missing_roles
         and "doc_v2" in MODEL_SPECS
@@ -458,6 +728,7 @@ def run_doctor(ollama_timeout: float = 1.5) -> dict[str, Any]:
         "doc_v3_genres_count": len(SUPPORTED_DOC_GENRES),
         "specialist_domains_count": len(SPECIALIST_DOMAINS),
         "missing_roles": missing_roles,
+        "pending_wave6_roles": pending_wave6_roles,
         "invalid_hashes": invalid_hashes,
         "override_errors": override_errors,
     }

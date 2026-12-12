@@ -1,0 +1,92 @@
+{
+  "schema_version": "2.4.0",
+  "server": {
+    "name": "nusastack",
+    "protocol_version": "2024-11-05",
+    "edge_mcp_url": "https://nusastack-edge-api.ridloabelian.workers.dev/mcp",
+    "local_http_mcp_url": "http://127.0.0.1:8765/mcp",
+    "studio_url": "https://nusastack-studio.ridloabelian.workers.dev",
+    "repository": "https://github.com/ridloabelian/nusastack",
+    "pypi_package": "nusastack==2.4.0",
+    "docker_image": "ghcr.io/ridloabelian/nusastack:2.4.0"
+  },
+  "clients": {
+    "claude_desktop": {
+      "config_paths": {
+        "macos": "~/Library/Application Support/Claude/claude_desktop_config.json",
+        "linux": "~/.config/Claude/claude_desktop_config.json",
+        "windows": "%APPDATA%\\Claude\\claude_desktop_config.json"
+      },
+      "mcpServers": {
+        "nusastack-edge": {
+          "command": "npx",
+          "args": ["-y", "mcp-remote", "https://nusastack-edge-api.ridloabelian.workers.dev/mcp"]
+        },
+        "nusastack-local": {
+          "command": "npx",
+          "args": ["-y", "mcp-remote", "http://127.0.0.1:8765/mcp"]
+        }
+      }
+    },
+    "cursor": {
+      "config_path": "~/.cursor/mcp.json",
+      "mcpServers": {
+        "nusastack-edge": {
+          "url": "https://nusastack-edge-api.ridloabelian.workers.dev/mcp"
+        },
+        "nusastack-local": {
+          "url": "http://127.0.0.1:8765/mcp"
+        }
+      }
+    },
+    "vscode_mcp": {
+      "config_path": ".vscode/mcp.json",
+      "servers": {
+        "nusastack-edge": {
+          "type": "http",
+          "url": "https://nusastack-edge-api.ridloabelian.workers.dev/mcp"
+        },
+        "nusastack-local": {
+          "type": "http",
+          "url": "http://127.0.0.1:8765/mcp"
+        }
+      }
+    },
+    "antigravity_cli": {
+      "config_path": "~/.gemini/config/mcp_config.json",
+      "mcpServers": {
+        "nusastack-edge": {
+          "command": "npx",
+          "args": ["-y", "mcp-remote", "https://nusastack-edge-api.ridloabelian.workers.dev/mcp"]
+        },
+        "nusastack-local": {
+          "command": "npx",
+          "args": ["-y", "mcp-remote", "http://127.0.0.1:8765/mcp"]
+        }
+      }
+    }
+  },
+  "tools_inventory": {
+    "local_server_11_tools": [
+      "nusastack_guard",
+      "nusastack_retrieve",
+      "nusastack_verify",
+      "nusastack_pipeline",
+      "nusastack_doc_extract",
+      "nusastack_transcribe",
+      "nusastack_agent_chat",
+      "nusastack_speak",
+      "nusastack_dialect_normalize",
+      "nusastack_route_domain",
+      "nusastack_specialist_consult"
+    ],
+    "edge_worker_5_tools": [
+      "nusastack_guard",
+      "nusastack_route_domain",
+      "nusastack_specialist_consult",
+      "nusastack_speak_normalize",
+      "nusastack_models_catalog"
+    ]
+  },
+  "uu_pdp_privacy_note": "For citizen NIK/KK/NPWP/BPJS payloads subject to UU PDP No. 27/2022 residency policies, prefer nusastack-local (http://127.0.0.1:8765/mcp via `nusastack serve` or GHCR Docker)."
+}

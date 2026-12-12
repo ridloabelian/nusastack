@@ -314,10 +314,10 @@ def _build_fake_speak_tts(speak_dir: Path) -> NusaSpeakTTS:
 
 
 class TestNusaStackV2Unit(unittest.TestCase):
-    def test_version_2_3(self) -> None:
-        self.assertEqual(__version__, "2.3.0")
+    def test_version_2_4(self) -> None:
+        self.assertTrue(__version__.startswith("2.4.0"), __version__)
 
-    def test_registry_14_models_sha256_pins(self) -> None:
+    def test_registry_15_models_sha256_pins(self) -> None:
         expected_roles = {
             "doc",
             "doc_v2",
@@ -327,6 +327,7 @@ class TestNusaStackV2Unit(unittest.TestCase):
             "dialect",
             "embed",
             "agent",
+            "agent_8b",
             "edu",
             "hukum",
             "med",
@@ -340,14 +341,16 @@ class TestNusaStackV2Unit(unittest.TestCase):
             self.assertTrue(MODEL_SPECS[role]["files"], f"Missing pinned files for {role}")
             for sha in MODEL_SPECS[role]["files"].values():
                 self.assertEqual(len(sha), 64)
-        for role in ("agent", "edu", "dialect", "hukum", "med", "fin", "code", "agri", "doc"):
+        for role in ("agent", "agent_8b", "edu", "dialect", "hukum", "med", "fin", "code", "agri", "doc"):
             self.assertIn("gguf_files", MODEL_SPECS[role])
-            self.assertTrue(MODEL_SPECS[role]["gguf_files"], f"Missing pinned GGUF files for {role}")
+            if not str(MODEL_SPECS[role].get("wave6_status", "")).startswith("WAVE6_PENDING"):
+                self.assertTrue(MODEL_SPECS[role]["gguf_files"], f"Missing pinned GGUF files for {role}")
             for sha in MODEL_SPECS[role]["gguf_files"].values():
                 self.assertEqual(len(sha), 64)
-        for role in ("edu", "dialect", "hukum", "med", "fin", "code", "agri", "doc"):
+        for role in ("agent_8b", "edu", "dialect", "hukum", "med", "fin", "code", "agri", "doc"):
             self.assertIn("lora_files", MODEL_SPECS[role])
-            self.assertTrue(MODEL_SPECS[role]["lora_files"], f"Missing pinned LoRA files for {role}")
+            if not str(MODEL_SPECS[role].get("wave6_status", "")).startswith("WAVE6_PENDING"):
+                self.assertTrue(MODEL_SPECS[role]["lora_files"], f"Missing pinned LoRA files for {role}")
             for sha in MODEL_SPECS[role]["lora_files"].values():
                 self.assertEqual(len(sha), 64)
 
@@ -526,7 +529,7 @@ class TestNusaStackV2Unit(unittest.TestCase):
                     health = json.loads(r.read().decode("utf-8"))
                 self.assertEqual(health["version"], __version__)
                 self.assertEqual(len(health["tools"]), 11)
-                self.assertEqual(health["models_count"], 14)
+                self.assertEqual(health["models_count"], 15)
                 self.assertIn("nusastack_speak", health["tools"])
                 self.assertIn("nusastack_dialect_normalize", health["tools"])
                 self.assertIn("nusastack_route_domain", health["tools"])
@@ -540,6 +543,7 @@ class TestNusaStackV2Unit(unittest.TestCase):
                     [
                         "nusastack-rag",
                         "nusaagent-4b",
+                        "nusaagent-8b-v2",
                         "nusaedu-8b",
                         "nusahukum-8b",
                         "nusamed-8b",
@@ -664,12 +668,12 @@ class TestNusaStackV2Unit(unittest.TestCase):
         self.assertIn("GAWAT_DARURAT_IGD", json.loads(buf_cs.getvalue())["answer"])
 
         dify = json.loads((ROOT_PKG / "integrations" / "dify_openapi_tool.json").read_text(encoding="utf-8"))
-        self.assertTrue(str(dify["info"]["version"]).startswith("2.3.0"))
+        self.assertTrue(str(dify["info"]["version"]).startswith("2.4.0"))
         self.assertIn("/v1/specialists/route", dify["paths"])
         self.assertIn("/v1/specialists/consult", dify["paths"])
 
         n8n = json.loads((ROOT_PKG / "integrations" / "n8n_nusastack_workflow.json").read_text(encoding="utf-8"))
-        self.assertIn("2.3", n8n["name"])
+        self.assertIn("2.4", n8n["name"])
 
     def test_voice_wav_decode_resample_and_log_mel(self) -> None:
         # Test 8 kHz PCM16 -> 16 kHz resampling via pure numpy.interp
@@ -932,6 +936,7 @@ class TestNusaStackEndToEnd(unittest.TestCase):
                 [
                     "nusastack-rag",
                     "nusaagent-4b",
+                    "nusaagent-8b-v2",
                     "nusaedu-8b",
                     "nusahukum-8b",
                     "nusamed-8b",

@@ -1,10 +1,10 @@
 /**
- * NusaStack v2.3 Cloudflare Workers Edge API (CORS REST + MCP JSON-RPC 2.0)
+ * NusaStack v2.4 Cloudflare Workers Edge API (CORS REST + MCP JSON-RPC 2.0)
  * Live URL: https://nusastack-edge-api.ridloabelian.workers.dev
- * Mirrors Python NusaStack v2.3 routing, UU-PDP PII/threat guard, specialist safety checks & TTS normalizer.
+ * Mirrors Python NusaStack v2.4 routing (incl. 4B edge vs 8B NusaAgent v2.0), UU-PDP PII/threat guard, specialist safety checks & TTS normalizer.
  */
 
-const VERSION = "2.3.0";
+const VERSION = "2.4.0-dev";
 const RUNTIME = "cloudflare-workers-edge";
 const MCP_PROTOCOL_VERSION = "2024-11-05";
 
@@ -50,6 +50,22 @@ export const CATALOG = [
       "nusaagent-qwen3-4b-v1-Q8_0.gguf": "24564cec32111b7c34c0ae63f548e8f80d5a26e8f52f482e9308ecc2e8884608",
     },
     verified_benchmark: "99.76% overall tool-calling, 100.0% abstention & prompt-injection defense (n=420)",
+  },
+  {
+    id: "nusaagent-8b-v2",
+    object: "model",
+    created: 1735689600,
+    owned_by: "ridloabelian",
+    stage: "Stage 2.5-Orchestrator",
+    project: "NusaAgent-8B v2.0",
+    format: "Qwen3-8B LoRA + Standalone Q4_K_M / Q8_0 GGUF",
+    hf_repo: "ridloabelian/nusaagent-v2-qwen3-8b-lora",
+    gguf_repo: "ridloabelian/nusaagent-v2-qwen3-8b-gguf",
+    ollama_command: "ollama run hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M",
+    gguf_sha256: {
+      "nusaagent-v2-qwen3-8b-Q4_K_M.gguf": "WAVE6_PENDING_NUSAAGENT_V2_GGUF_Q4_SHA256",
+    },
+    verified_benchmark: "WAVE6_PENDING_NUSAAGENT_V2_BENCHMARK (nusatool-v2-bench)",
   },
   {
     id: "nusaedu-8b",
@@ -121,16 +137,16 @@ export const CATALOG = [
     created: 1735689600,
     owned_by: "ridloabelian",
     stage: "Stage 2.5-Code",
-    project: "NusaCode-8B v1.0",
+    project: "NusaCode-8B v2.0",
     format: "LoRA + Standalone Q4_K_M GGUF",
     hf_repo: "ridloabelian/nusacode-qwen3-8b-lora",
     gguf_repo: "ridloabelian/nusacode-qwen3-8b-gguf",
     ollama_command: "ollama run hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M",
     gguf_sha256: {
-      "nusacode-qwen3-8b-Q4_K_M.gguf": "bd0a4cf857f5dce1cbc88ea8de69f69bc23c08f7016cfb58533b306e9d5bc38f",
-      "nusacode-qwen3-8b-lora-f16.gguf": "18ad1665f44de8425c7ca9108039d7d3b4a8693cd9bb32881147663e9461d422",
+      "nusacode-qwen3-8b-Q4_K_M.gguf": "WAVE6_PENDING_NUSACODE_V2_GGUF_Q4_SHA256",
+      "nusacode-qwen3-8b-lora-f16.gguf": "WAVE6_PENDING_NUSACODE_V2_LORA_F16_SHA256",
     },
-    verified_benchmark: "48.89% exec pass (+22.78 pp), 58.33% SQLite3 exec (+40.00 pp), 35.42% Python exec, 93.33% safety, 100% ID purity (n=360)",
+    verified_benchmark: "WAVE6_PENDING_NUSACODE_V2_BENCHMARK (nusacode-bench v2.0)",
   },
   {
     id: "nusaagri-8b",
@@ -138,16 +154,16 @@ export const CATALOG = [
     created: 1735689600,
     owned_by: "ridloabelian",
     stage: "Stage 2.5-Agri",
-    project: "NusaAgri-8B v1.0",
+    project: "NusaAgri-8B v2.0",
     format: "LoRA + Standalone Q4_K_M GGUF",
     hf_repo: "ridloabelian/nusaagri-qwen3-8b-lora",
     gguf_repo: "ridloabelian/nusaagri-qwen3-8b-gguf",
     ollama_command: "ollama run hf.co/ridloabelian/nusaagri-qwen3-8b-gguf:Q4_K_M",
     gguf_sha256: {
-      "nusaagri-qwen3-8b-Q4_K_M.gguf": "1b1774876002dcf11ee9614bd19eb0f0190f2f04688a031a01e379eb018b9035",
-      "nusaagri-qwen3-8b-lora-f16.gguf": "658bf44be7d5374fa4a1a1be766c655106b1ec5327979cf1c00f5c67aa17f421",
+      "nusaagri-qwen3-8b-Q4_K_M.gguf": "WAVE6_PENDING_NUSAAGRI_V2_GGUF_Q4_SHA256",
+      "nusaagri-qwen3-8b-lora-f16.gguf": "WAVE6_PENDING_NUSAAGRI_V2_LORA_F16_SHA256",
     },
-    verified_benchmark: "60.56% exact (+7.78 pp), 91.67% IPM JSON (+80.00 pp), 78.33% safety (+23.33 pp), 99.72% ID purity, 0% false abstention (n=360)",
+    verified_benchmark: "WAVE6_PENDING_NUSAAGRI_V2_BENCHMARK (nusaagri-bench v2.0)",
   },
   {
     id: "nusadialek-4b",
@@ -251,6 +267,13 @@ export const CATALOG = [
   },
 ];
 
+const ORCHESTRATOR_SPEC = {
+  role: "agent_8b",
+  openai_id: "nusaagent-8b-v2",
+  ollama_model: "hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M",
+  hf_repo: "ridloabelian/nusaagent-v2-qwen3-8b-gguf",
+};
+
 const MODEL_SPEC_BY_DOMAIN = {
   general: { role: "agent", openai_id: "nusaagent-4b", ollama_model: "hf.co/ridloabelian/nusaagent-qwen3-4b-gguf:Q4_K_M", hf_repo: "ridloabelian/nusaagent-qwen3-4b-gguf" },
   edu: { role: "edu", openai_id: "nusaedu-8b", ollama_model: "hf.co/ridloabelian/nusaedu-qwen3-8b-gguf:Q4_K_M", hf_repo: "ridloabelian/nusaedu-qwen3-8b-gguf" },
@@ -306,7 +329,7 @@ const MCP_TOOLS = [
   },
   {
     name: "nusastack_models_catalog",
-    description: "List all 14 NusaStack models, HF repositories, Ollama GGUF commands, ONNX SHA-256 digests, and verified benchmarks.",
+    description: "List all 15 NusaStack models (incl. NusaAgent-8B v2.0, NusaCode v2.0, NusaAgri v2.0), HF repositories, Ollama GGUF commands, ONNX SHA-256 digests, and verified benchmarks.",
     inputSchema: { type: "object", properties: {} },
   },
 ];
@@ -650,7 +673,9 @@ const DIALECT_CUES = {
   betawi_cs: ["gue", "gua", "elu", "lu", "kagak", "gak", "ga", "nggak", "bang", "abang", "mpok", "nanya", "berapaan", "gimana", "check", "order", "transfer", "ongkir", "qris", "kur"],
 };
 
-export function routeDomain(query, { dialect_hint = null, has_sql_schema = false } = {}) {
+const ORCHESTRATOR_8B_RE = /\b(?:multi[\s-]*step|multi[\s-]*tool|orkestrasi|orchestrat|mcp\s+(?:server|tool|chain)|workflow\s+agent|beberapa\s+langkah|tool\s+chain)\b/i;
+
+export function routeDomain(query, { dialect_hint = null, has_sql_schema = false, prefer_8b = null } = {}) {
   const text = String(query || "").trim();
   if (!text) throw new Error("`query` must be a non-empty string");
   const lower = text.toLowerCase();
@@ -729,13 +754,20 @@ export function routeDomain(query, { dialect_hint = null, has_sql_schema = false
     scores.general = 1.0;
   }
 
-  const spec = MODEL_SPEC_BY_DOMAIN[chosen];
+  const baseSpec = MODEL_SPEC_BY_DOMAIN[chosen];
+  const use8b = chosen === "general" && (prefer_8b === true || (prefer_8b === null && ORCHESTRATOR_8B_RE.test(text)));
+  const spec = use8b ? ORCHESTRATOR_SPEC : baseSpec;
+  if (use8b) matchedSignals.general.push("multi_step_mcp_orchestrator");
+
   return {
     domain: chosen,
     role: spec.role,
     model_id: spec.openai_id,
     ollama_model: spec.ollama_model,
     hf_repo: spec.hf_repo,
+    agent_tier: use8b ? "8b" : (chosen === "general" || chosen === "dialect" ? "4b" : "8b"),
+    edge_model_id: chosen === "general" ? "nusaagent-4b" : spec.openai_id,
+    orchestrator_model_id: chosen === "general" ? ORCHESTRATOR_SPEC.openai_id : spec.openai_id,
     confidence,
     scores: Object.fromEntries(Object.entries(scores).map(([k, v]) => [k, Number(v.toFixed(3))])),
     matched_signals: Object.fromEntries(Object.entries(matchedSignals).filter(([, v]) => v.length > 0)),
@@ -752,9 +784,12 @@ export function consultSpecialist(body) {
     throw new Error(`Unknown domain ${requestedDomain}; expected one of ${SPECIALIST_DOMAINS.join(", ")}`);
   }
 
+  const tierNorm = String(body?.model_tier || "auto").trim().toLowerCase();
+  const effectivePrefer8b = tierNorm === "8b" ? true : (tierNorm === "4b" ? false : (body?.prefer_8b ?? null));
   const routing = routeDomain(query, {
     dialect_hint: body?.dialect_hint || null,
     has_sql_schema: Boolean(body?.has_sql_schema || body?.sql_schema),
+    prefer_8b: effectivePrefer8b,
   });
   let activeDomain = requestedDomain || routing.domain;
   const medPre = detectMedicalRedFlags(query);
@@ -764,7 +799,8 @@ export function consultSpecialist(body) {
   const codePre = activeDomain === "code" ? checkCodeSafety(query) : null;
   const agriPre = activeDomain === "agri" ? checkAgriSafety(query) : null;
 
-  const spec = MODEL_SPEC_BY_DOMAIN[activeDomain];
+  const useAgent8b = activeDomain === "general" && (tierNorm === "8b" || (tierNorm === "auto" && routing.role === "agent_8b"));
+  const spec = useAgent8b ? ORCHESTRATOR_SPEC : MODEL_SPEC_BY_DOMAIN[activeDomain];
   const safetyAlerts = [];
   let answer = "";
 
@@ -968,17 +1004,17 @@ function landingHtml(origin) {
 </head>
 <body>
 <h1>NusaStack v${VERSION} — Cloudflare Workers Edge API</h1>
-<p>Runtime: <code>${RUNTIME}</code> · Models: <code>14</code> · Specialist Domains: <code>8</code></p>
+<p>Runtime: <code>${RUNTIME}</code> · Models: <code>${CATALOG.length}</code> · Specialist Domains: <code>${SPECIALIST_DOMAINS.length}</code></p>
 <ul>
   <li><code>GET /health</code> — Service health &amp; version</li>
-  <li><code>GET /v1/models</code> — 14-model catalog, HF repos, GGUF Ollama commands &amp; SHA-256 digests</li>
+  <li><code>GET /v1/models</code> — 15-model catalog (incl. NusaAgent-8B v2.0, NusaCode v2.0, NusaAgri v2.0), HF repos, GGUF Ollama commands &amp; SHA-256 digests</li>
   <li><code>POST /v1/guard</code> — Indonesian UU-PDP PII redaction &amp; threat detection</li>
-  <li><code>POST /v1/specialists/route</code> — 8-domain zero-collision router (<code>general, edu, hukum, med, fin, code, agri, dialect</code>)</li>
+  <li><code>POST /v1/specialists/route</code> — 8-domain zero-collision router + 4B edge / 8B orchestrator tiers</li>
   <li><code>POST /v1/specialists/consult</code> — Specialist routing + safety guards (IGD, Pasal, Agri, Code, OJK)</li>
   <li><code>POST /v1/audio/speech/normalize</code> — Indonesian TTS Rupiah/date/acronym normalizer</li>
   <li><code>POST /mcp</code> — MCP JSON-RPC 2.0 (<code>initialize</code>, <code>tools/list</code>, <code>tools/call</code>)</li>
 </ul>
-<p>Interactive Explorer: <a href="https://huggingface.co/spaces/ridloabelian/nusastack-live-api">ridloabelian/nusastack-live-api</a> · Self-hosted Python ONNX Docker: <code>docker run -p 8765:8765 ghcr.io/ridloabelian/nusastack:${VERSION}</code></p>
+<p>Web Studio: <a href="https://nusastack-studio.ridloabelian.workers.dev">nusastack-studio</a> · Live Space: <a href="https://huggingface.co/spaces/ridloabelian/nusastack-live-api">ridloabelian/nusastack-live-api</a> · Self-hosted Docker: <code>docker run -p 8765:8765 ghcr.io/ridloabelian/nusastack:latest</code></p>
 <pre>curl -s ${origin}/health
 curl -s -X POST ${origin}/v1/guard -H 'Content-Type: application/json' -d '{"text":"Cek NIK 3273011508920004"}'
 curl -s -X POST ${origin}/v1/specialists/route -H 'Content-Type: application/json' -d '{"query":"Implementasikan HMAC-SHA256 BI-SNAP Python"}'</pre>
@@ -1034,7 +1070,7 @@ export async function handleRequest(request) {
         return jsonResponse(inspectGuard(body.text, { redact: body.redact !== false }));
       }
       if (path === "/v1/specialists/route") {
-        return jsonResponse(routeDomain(body.query, { dialect_hint: body.dialect_hint || null, has_sql_schema: Boolean(body.has_sql_schema || body.sql_schema) }));
+        return jsonResponse(routeDomain(body.query, { dialect_hint: body.dialect_hint || null, has_sql_schema: Boolean(body.has_sql_schema || body.sql_schema), prefer_8b: body.prefer_8b ?? null }));
       }
       if (path === "/v1/specialists/consult") {
         return jsonResponse(consultSpecialist(body));
@@ -1070,7 +1106,7 @@ export async function handleRequest(request) {
           const args = params.arguments || {};
           let resultData;
           if (tName === "nusastack_guard") resultData = inspectGuard(args.text, { redact: args.redact !== false });
-          else if (tName === "nusastack_route_domain") resultData = routeDomain(args.query, { dialect_hint: args.dialect_hint || null, has_sql_schema: Boolean(args.has_sql_schema) });
+          else if (tName === "nusastack_route_domain") resultData = routeDomain(args.query, { dialect_hint: args.dialect_hint || null, has_sql_schema: Boolean(args.has_sql_schema), prefer_8b: args.prefer_8b ?? null });
           else if (tName === "nusastack_specialist_consult") resultData = consultSpecialist(args);
           else if (tName === "nusastack_speak_normalize") resultData = { text: String(args.text || ""), spoken_text: normalizeForTts(args.text || "", { lowercase: Boolean(args.lowercase) }) };
           else if (tName === "nusastack_models_catalog") resultData = { object: "list", data: CATALOG };

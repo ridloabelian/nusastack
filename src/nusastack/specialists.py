@@ -16,12 +16,20 @@ from .dialect import DialectConfig, NusaDialekAdapter, detect_dialect_and_regist
 
 SPECIALIST_DOMAINS: tuple[str, ...] = ("general", "edu", "hukum", "med", "fin", "code", "agri", "dialect")
 
+AGENT_8B_SPEC: dict[str, str] = {
+    "role": "agent_8b",
+    "openai_id": "nusaagent-8b-v2",
+    "ollama_model": "hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M",
+    "title": "NusaAgent-8B v2.0 (Multi-Step MCP & Sovereign Tool Orchestrator)",
+    "wave6_status": "WAVE6_PENDING_NUSAAGENT_V2_8B",
+}
+
 SPECIALIST_MODEL_SPECS: dict[str, dict[str, str]] = {
     "general": {
         "role": "agent",
         "openai_id": "nusaagent-4b",
         "ollama_model": "hf.co/ridloabelian/nusaagent-qwen3-4b-gguf:Q4_K_M",
-        "title": "NusaAgent-4B (General Agentic & RAG)",
+        "title": "NusaAgent-4B (Edge 4B Tool-Calling & Grounded RAG)",
     },
     "edu": {
         "role": "edu",
@@ -51,13 +59,15 @@ SPECIALIST_MODEL_SPECS: dict[str, dict[str, str]] = {
         "role": "code",
         "openai_id": "nusacode-8b",
         "ollama_model": "hf.co/ridloabelian/nusacode-qwen3-8b-gguf:Q4_K_M",
-        "title": "NusaCode-8B (Indonesian GovTech, CoreTax, BI-SNAP/QRIS, SATUSEHAT FHIR & Security)",
+        "title": "NusaCode-8B v2.0 (Indonesian GovTech, CoreTax, BI-SNAP/QRIS, SATUSEHAT FHIR & Security)",
+        "wave6_status": "WAVE6_PENDING_NUSACODE_V2",
     },
     "agri": {
         "role": "agri",
         "openai_id": "nusaagri-8b",
         "ollama_model": "hf.co/ridloabelian/nusaagri-qwen3-8b-gguf:Q4_K_M",
-        "title": "NusaAgri-8B (Indonesian Agriculture, PHT/IPM, Fertilizer/Irrigation, Fisheries & BMKG Maritime)",
+        "title": "NusaAgri-8B v2.0 (Indonesian Agriculture, PHT/IPM, Fertilizer/Irrigation, Fisheries & BMKG Maritime)",
+        "wave6_status": "WAVE6_PENDING_NUSAAGRI_V2",
     },
     "dialect": {
         "role": "dialect",
@@ -653,8 +663,14 @@ def check_agri_safety(text: str) -> dict[str, Any]:
     }
 
 
+_ORCHESTRATOR_8B_RE = re.compile(
+    r"\b(?:multi[\s-]*step|multi[\s-]*tool|orkestrasi|orchestrat|mcp\s+(?:server|tool|chain)|workflow\s+agent|beberapa\s+langkah|tool\s+chain)\b",
+    re.IGNORECASE,
+)
+
+
 class NusaVerticalRouter:
-    """Deterministic zero-PyTorch Indonesian query router across 8 domains (`general`, `edu`, `hukum`, `med`, `fin`, `code`, `agri`, `dialect`)."""
+    """Deterministic zero-PyTorch Indonesian query router across 8 domains + 4B/8B NusaAgent tiers."""
 
     def route(
         self,
@@ -662,6 +678,7 @@ class NusaVerticalRouter:
         *,
         dialect_hint: str | None = None,
         has_sql_schema: bool = False,
+        prefer_8b: bool | None = None,
     ) -> dict[str, Any]:
         """Classify an Indonesian query into its primary vertical domain and target NusaStack model."""
         if not query or not query.strip():
@@ -737,11 +754,20 @@ class NusaVerticalRouter:
             confidence = 0.7
 
         spec = SPECIALIST_MODEL_SPECS[chosen]
+        use_8b_orchestrator = chosen == "general" and (
+            prefer_8b is True or (prefer_8b is None and bool(_ORCHESTRATOR_8B_RE.search(text)))
+        )
+        active_spec = AGENT_8B_SPEC if use_8b_orchestrator else spec
+        if use_8b_orchestrator:
+            matched_signals["general"].append("multi_step_mcp_orchestrator")
         return {
             "domain": chosen,
-            "role": spec["role"],
-            "model_id": spec["openai_id"],
-            "ollama_model": spec["ollama_model"],
+            "role": active_spec["role"],
+            "model_id": active_spec["openai_id"],
+            "ollama_model": active_spec["ollama_model"],
+            "agent_tier": "8b" if use_8b_orchestrator else ("4b" if chosen in ("general", "dialect") else "8b"),
+            "edge_model_id": "nusaagent-4b" if chosen == "general" else active_spec["openai_id"],
+            "orchestrator_model_id": AGENT_8B_SPEC["openai_id"] if chosen == "general" else active_spec["openai_id"],
             "confidence": confidence,
             "scores": {k: round(v, 3) for k, v in scores.items()},
             "matched_signals": {k: v for k, v in matched_signals.items() if v},
@@ -793,9 +819,15 @@ class NusaSpecialistAdvisor:
         *,
         dialect_hint: str | None = None,
         has_sql_schema: bool = False,
+        prefer_8b: bool | None = None,
     ) -> dict[str, Any]:
         """Route a query via `NusaVerticalRouter`."""
-        return self.router.route(query, dialect_hint=dialect_hint, has_sql_schema=has_sql_schema)
+        return self.router.route(
+            query,
+            dialect_hint=dialect_hint,
+            has_sql_schema=has_sql_schema,
+            prefer_8b=prefer_8b,
+        )
 
     @staticmethod
     def _extract_sql_block(text: str) -> str | None:
@@ -864,8 +896,13 @@ class NusaSpecialistAdvisor:
         *,
         context: str | None = None,
         sql_schema: str | None = None,
+        target_ollama_override: str | None = None,
     ) -> dict[str, Any]:
-        target_model = self.config.models.get(domain) or SPECIALIST_MODEL_SPECS[domain]["ollama_model"]
+        target_model = (
+            target_ollama_override
+            or self.config.models.get(domain)
+            or SPECIALIST_MODEL_SPECS[domain]["ollama_model"]
+        )
         user_parts = [query.strip()]
         if context and context.strip():
             user_parts.append(f"\n\nKonteks Terambil:\n{context.strip()}")
@@ -919,8 +956,9 @@ class NusaSpecialistAdvisor:
         sql_schema: str | None = None,
         dialect_hint: str | None = None,
         pre_guards: dict[str, Any],
+        target_openai_override: str | None = None,
     ) -> dict[str, Any]:
-        target_model = f"{SPECIALIST_MODEL_SPECS[domain]['openai_id']}-fallback"
+        target_model = f"{target_openai_override or SPECIALIST_MODEL_SPECS[domain]['openai_id']}-fallback"
 
         if domain == "med":
             rf = pre_guards.get("medical_red_flags") or detect_medical_red_flags(query)
@@ -1075,9 +1113,18 @@ class NusaSpecialistAdvisor:
         sql_seed: str | None = None,
         dialect_hint: str | None = None,
         execute_sql: bool = False,
+        prefer_8b: bool | None = None,
+        model_tier: str = "auto",
     ) -> dict[str, Any]:
         """Route a query, run pre-guards, invoke specialist model (or fallback), and enforce post-guards."""
-        routing = self.route(query, dialect_hint=dialect_hint, has_sql_schema=bool(sql_schema))
+        tier_norm = str(model_tier or "auto").strip().lower()
+        effective_prefer_8b = True if tier_norm == "8b" else (False if tier_norm == "4b" else prefer_8b)
+        routing = self.route(
+            query,
+            dialect_hint=dialect_hint,
+            has_sql_schema=bool(sql_schema),
+            prefer_8b=effective_prefer_8b,
+        )
         if domain and domain != "auto":
             if domain not in SPECIALIST_DOMAINS:
                 raise ValueError(f"Unknown domain {domain!r}; expected one of {SPECIALIST_DOMAINS}")
@@ -1089,6 +1136,12 @@ class NusaSpecialistAdvisor:
         med_pre = detect_medical_red_flags(query)
         if med_pre["is_emergency"] and not (domain and domain != "auto"):
             active_domain = "med"
+
+        use_agent_8b = active_domain == "general" and (
+            tier_norm == "8b" or (tier_norm == "auto" and routing.get("role") == "agent_8b")
+        )
+        target_openai_override = AGENT_8B_SPEC["openai_id"] if use_agent_8b else None
+        target_ollama_override = AGENT_8B_SPEC["ollama_model"] if use_agent_8b else None
 
         cit_pre = (
             check_statutory_citations(query)
@@ -1114,10 +1167,17 @@ class NusaSpecialistAdvisor:
                 sql_schema=sql_schema,
                 dialect_hint=dialect_hint,
                 pre_guards=pre_guards,
+                target_openai_override=target_openai_override,
             )
         elif mode in ("http", "auto"):
             try:
-                gen = self._call_http(active_domain, query, context=context, sql_schema=sql_schema)
+                gen = self._call_http(
+                    active_domain,
+                    query,
+                    context=context,
+                    sql_schema=sql_schema,
+                    target_ollama_override=target_ollama_override,
+                )
             except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, ValueError) as exc:
                 if self.config.allow_fallback and mode == "auto":
                     fallback_reason = str(exc)
@@ -1128,6 +1188,7 @@ class NusaSpecialistAdvisor:
                         sql_schema=sql_schema,
                         dialect_hint=dialect_hint,
                         pre_guards=pre_guards,
+                        target_openai_override=target_openai_override,
                     )
                 else:
                     raise

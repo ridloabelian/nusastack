@@ -1,4 +1,4 @@
-"""Command-line interface for NusaStack v2.3 SDK, Quickstart Wizard, Diagnostics & HTTP/MCP Server."""
+"""Command-line interface for NusaStack v2.4 SDK, Quickstart Wizard, Cross-Platform Bundler, Diagnostics & HTTP/MCP Server."""
 
 from __future__ import annotations
 
@@ -13,7 +13,16 @@ from .pipeline import NusaStackPipeline
 from .server import start_server
 from .speak import normalize_for_tts
 from .specialists import SPECIALIST_DOMAINS
-from .wizard import INIT_PRESETS, PRESET_SPECS, format_doctor_report, run_doctor, scaffold_project
+from .wizard import (
+    BUNDLE_OS_TARGETS,
+    BUNDLE_PROFILES,
+    INIT_PRESETS,
+    PRESET_SPECS,
+    format_doctor_report,
+    generate_bundle,
+    run_doctor,
+    scaffold_project,
+)
 
 
 def _add_model_args(parser: argparse.ArgumentParser) -> None:
@@ -109,7 +118,7 @@ def _resolve_init_options(args: argparse.Namespace) -> tuple[str, Path]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="nusastack",
-        description=f"NusaStack v{__version__} Indonesian Sovereign AI CLI (14-Model Ecosystem)",
+        description=f"NusaStack v{__version__} Indonesian Sovereign AI CLI (15-Model Ecosystem)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -118,6 +127,16 @@ def main(argv: list[str] | None = None) -> int:
     p_init.add_argument("--out-dir", default=None, help="Target directory for scaffolded project")
     p_init.add_argument("--non-interactive", action="store_true", help="Do not prompt for interactive input")
     p_init.add_argument("--json", action="store_true", help="Print JSON output")
+
+    p_bundle = sub.add_parser(
+        "bundle",
+        help="Generate a one-click cross-platform (Linux/macOS/Windows) Ollama + Docker + MCP setup bundle",
+    )
+    p_bundle.add_argument("--profile", default="umkm", choices=list(BUNDLE_PROFILES), help="Bundle profile")
+    p_bundle.add_argument("--os", dest="target_os", default="all", choices=list(BUNDLE_OS_TARGETS), help="Target OS script(s)")
+    p_bundle.add_argument("--out-dir", default=None, help="Target output directory for generated bundle")
+    p_bundle.add_argument("--non-interactive", action="store_true", help="Non-interactive mode")
+    p_bundle.add_argument("--json", action="store_true", help="Print JSON output")
 
     p_doc = sub.add_parser("doctor", help="Check Python, onnxruntime, registry SHA-256s, HF cache & Ollama")
     p_doc.add_argument("--json", action="store_true", help="Print JSON diagnostics")
@@ -218,6 +237,20 @@ def main(argv: list[str] | None = None) -> int:
             for fpath in res["files"]:
                 print(f"  - {fpath}")
             print("Next steps: cd " + res["out_dir"] + " && python3 demo_app.py")
+        return 0
+
+    if args.command == "bundle":
+        res = generate_bundle(
+            profile=args.profile,
+            target_os=args.target_os,
+            out_dir=args.out_dir,
+        )
+        if args.json:
+            _print_json(res)
+        else:
+            print(f"Generated NusaStack '{res['profile']}' bundle (os={res['os']}) in {res['out_dir']}")
+            for fpath in res["files"]:
+                print(f"  - {fpath}")
         return 0
 
     if args.command == "doctor":

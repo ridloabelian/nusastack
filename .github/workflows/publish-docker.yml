@@ -71,8 +71,8 @@ jobs:
             fi
             sleep 1
           done
-          curl -fsS http://127.0.0.1:8765/health | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['status']=='ok'; assert d['models_count']==14, d; print('HEALTH_OK', d)"
-          curl -fsS http://127.0.0.1:8765/v1/models | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['data'])==14, d; print('MODELS_OK', [m['id'] for m in d['data']])"
+          curl -fsS http://127.0.0.1:8765/health | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['status']=='ok'; assert d['models_count']==15, d; print('HEALTH_OK', d)"
+          curl -fsS http://127.0.0.1:8765/v1/models | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['data'])==15, d; print('MODELS_OK', [m['id'] for m in d['data']])"
           curl -fsS http://127.0.0.1:8765/ | python3 -c "import sys; html=sys.stdin.read(); assert 'NusaStack' in html and '<html' in html.lower(), len(html); print('UI_HTML_OK', len(html))"
 
       - name: Log in to GitHub Container Registry

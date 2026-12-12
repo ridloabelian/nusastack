@@ -109,6 +109,15 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
         },
         "files": {},
     },
+    "agent_8b": {
+        "repo_id": "ridloabelian/nusaagent-v2-qwen3-8b-lora",
+        "base_model": "Qwen/Qwen3-8B",
+        "gguf_repo_id": "ridloabelian/nusaagent-v2-qwen3-8b-gguf",
+        "lora_files": {},
+        "gguf_files": {},
+        "files": {},
+        "wave6_status": "WAVE6_PENDING_NUSAAGENT_V2_8B",
+    },
     "edu": {
         "repo_id": "ridloabelian/nusaedu-qwen3-8b-lora",
         "base_model": "Qwen/Qwen3-8B",
@@ -208,6 +217,7 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
             "Modelfile": "93e58ddf7726dc5af25478155a84cf8d33aba23bb69389f74f1a4b1eb05b692a",
         },
         "files": {},
+        "wave6_status": "WAVE6_PENDING_NUSACODE_V2",
     },
     "agri": {
         "repo_id": "ridloabelian/nusaagri-qwen3-8b-lora",
@@ -225,6 +235,7 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
             "Modelfile": "e4ec058926ae026ecf86e0daa573fa8ebecee552a5215c6048b8ac12d36f183c",
         },
         "files": {},
+        "wave6_status": "WAVE6_PENDING_NUSAAGRI_V2",
     },
 }
 

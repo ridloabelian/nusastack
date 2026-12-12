@@ -20,7 +20,7 @@ async function req(path, { method = "GET", body = null, headers = {} } = {}) {
   return worker.fetch(new Request(`https://nusastack-edge-api.ridloabelian.workers.dev${path}`, init));
 }
 
-test("GET /health, GET /, OPTIONS CORS, and GET /v1/models (14 models)", async () => {
+test("GET /health, GET /, OPTIONS CORS, and GET /v1/models (15 models)", async () => {
   const opt = await req("/v1/guard", { method: "OPTIONS" });
   assert.equal(opt.status, 204);
   assert.equal(opt.headers.get("Access-Control-Allow-Origin"), "*");
@@ -28,23 +28,25 @@ test("GET /health, GET /, OPTIONS CORS, and GET /v1/models (14 models)", async (
   const landing = await req("/", { headers: { Accept: "text/html" } });
   assert.equal(landing.status, 200);
   const html = await landing.text();
-  assert.match(html, /NusaStack v2\.3\.0/);
+  assert.match(html, /NusaStack v2\.4/);
 
   const hResp = await req("/health");
   assert.equal(hResp.status, 200);
   assert.equal(hResp.headers.get("Access-Control-Allow-Origin"), "*");
   const health = await hResp.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.3.0");
+  assert.ok(String(health.version).startsWith("2.4.0"));
   assert.equal(health.runtime, "cloudflare-workers-edge");
-  assert.equal(health.models_count, 14);
+  assert.equal(health.models_count, 15);
   assert.equal(health.specialist_domains.length, 8);
 
   const mResp = await req("/v1/models");
   assert.equal(mResp.status, 200);
   const models = await mResp.json();
   assert.equal(models.object, "list");
-  assert.equal(models.data.length, 14);
+  assert.equal(models.data.length, 15);
+  assert.ok(models.data.some((m) => m.id === "nusaagent-4b"));
+  assert.ok(models.data.some((m) => m.id === "nusaagent-8b-v2"));
   assert.ok(models.data.some((m) => m.id === "nusacode-8b"));
   assert.ok(models.data.some((m) => m.id === "nusaagri-8b"));
   assert.ok(models.data.some((m) => m.id === "nusadoc-v3-8b"));
@@ -141,8 +143,10 @@ test("POST /v1/specialists/consult enforces IGD, Pasal, Agri, and Code safety gu
   assert.equal(checkCodeSafety("Implementasikan CRC-16 QRIS dengan Python").safe, true);
   assert.equal(checkAgriSafety("Alternatif PHT pengganti parakuat").safe, true);
   assert.equal(routeDomain("Tampilkan total omzet", { has_sql_schema: true }).domain, "fin");
+  assert.equal(routeDomain("Orkestrasi multi-step MCP workflow agent untuk ringkasan toko").model_id, "nusaagent-8b-v2");
+  assert.equal(routeDomain("Bagaimana cara mereset jam tangan digital di rumah?").model_id, "nusaagent-4b");
   assert.equal(inspectGuard("Halo dunia").action, "allow");
-  assert.equal(CATALOG.length, 14);
+  assert.equal(CATALOG.length, 15);
 });
 
 test("POST /v1/audio/speech/normalize and POST /mcp JSON-RPC", async () => {
@@ -160,7 +164,7 @@ test("POST /v1/audio/speech/normalize and POST /mcp JSON-RPC", async () => {
   assert.match(normalizeForTts("Bab IV Pasal 27"), /bab empat/i);
 
   const init = await (await req("/mcp", { method: "POST", body: { jsonrpc: "2.0", id: 1, method: "initialize", params: {} } })).json();
-  assert.equal(init.result.serverInfo.version, "2.3.0");
+  assert.ok(String(init.result.serverInfo.version).startsWith("2.4.0"));
 
   const list = await (await req("/mcp", { method: "POST", body: { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} } })).json();
   assert.equal(list.result.tools.length, 5);

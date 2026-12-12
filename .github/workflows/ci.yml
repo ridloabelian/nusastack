@@ -41,4 +41,7 @@ jobs:
         run: |
           node --check space_live_api_static/app.js
           node --check space_live_api/static/app.js
+          node --check deploy/cloudflare_worker/worker.js
+          node --check deploy/cloudflare_studio/studio_worker.js
           node --test deploy/cloudflare_worker/worker.test.mjs
+          node --test deploy/cloudflare_studio/studio_worker.test.mjs

@@ -252,7 +252,7 @@ class TestNusaStackV23Features(unittest.TestCase):
         self.assertEqual(report["checks"]["python"]["status"], "ok")
         self.assertEqual(report["checks"]["dependencies"]["onnxruntime"]["status"], "ok")
         self.assertEqual(report["checks"]["registry"]["status"], "ok")
-        self.assertEqual(report["checks"]["registry"]["core_models_count"], 14)
+        self.assertEqual(report["checks"]["registry"]["core_models_count"], 15)
         self.assertEqual(report["checks"]["registry"]["doc_v3_genres_count"], 12)
         self.assertEqual(report["checks"]["registry"]["specialist_domains_count"], 8)
         self.assertEqual(report["checks"]["ollama"]["status"], "optional_offline")
@@ -300,7 +300,7 @@ class TestNusaStackV23Features(unittest.TestCase):
         self.assertTrue((ui_dir / "index.html").is_file())
         self.assertTrue((ui_dir / "styles.css").is_file())
         self.assertTrue((ui_dir / "app.js").is_file())
-        self.assertEqual(len(OPENAI_MODELS), 14)
+        self.assertEqual(len(OPENAI_MODELS), 15)
 
         pipe = NusaStackPipeline(
             agent_mode="fallback",
@@ -328,7 +328,7 @@ class TestNusaStackV23Features(unittest.TestCase):
 
             with urllib.request.urlopen(f"{base}/v1/models", timeout=10) as r:
                 models = json.loads(r.read().decode("utf-8"))
-            self.assertEqual(len(models["data"]), 14)
+            self.assertEqual(len(models["data"]), 15)
 
             for path, payload, expected_domain in [
                 ("/v1/specialists/route", {"query": "Buat parser XML e-Faktur CoreTax di Python."}, "code"),

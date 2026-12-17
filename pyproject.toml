@@ -31,12 +31,12 @@ dependencies = [
 [project.optional-dependencies]
 doc = [
     "pillow>=10.0",
-    "transformers>=4.57",
+    "transformers>=5.20.2",
     "peft>=0.14",
     "torch>=2.4",
 ]
 agent = [
-    "transformers>=4.51",
+    "transformers>=5.20.2",
     "peft>=0.14",
     "torch>=2.4",
 ]

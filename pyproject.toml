@@ -30,7 +30,7 @@ dependencies = [
 
 [project.optional-dependencies]
 doc = [
-    "pillow>=10.0",
+    "pillow>=12.3.0",
     "transformers>=4.57",
     "peft>=0.14",
     "torch>=2.4",

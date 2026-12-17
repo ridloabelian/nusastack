@@ -32,12 +32,12 @@ dependencies = [
 doc = [
     "pillow>=10.0",
     "transformers>=4.57",
-    "peft>=0.14",
+    "peft>=0.21.3",
     "torch>=2.4",
 ]
 agent = [
     "transformers>=4.51",
-    "peft>=0.14",
+    "peft>=0.21.3",
     "torch>=2.4",
 ]
 
